@@ -102,7 +102,10 @@ export async function answerGo(
 export const ALIGN_LEAD_S = 0.7;
 
 /** Högtalarsidan: pip vid gemensam tid `at` (sekunder), utan musikens extra fördröjning. */
-export function chirpAt(ear: Ear, sync: SyncClientT, at: number) {
+/** Det högtalaren behöver för att pipa: ljudkortet och svepet. Ingen mikrofon. */
+export type Voice = { ctx: AudioContext; chirp: Float32Array };
+
+export function chirpAt(ear: Voice, sync: SyncClientT, at: number) {
   const when = perfToCtx(ear.ctx, sync.getLocalTime(at) * 1000);
   emitChirp(ear.ctx, ear.chirp, Math.max(ear.ctx.currentTime + 0.01, when));
 }

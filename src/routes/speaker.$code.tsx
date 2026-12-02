@@ -2,10 +2,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getPhoneId, openParty, presenceList, speakerNumbers, type PresenceMeta } from "@/lib/party";
-import { answerGo, chirpAt, openEar, type Ear } from "@/lib/ranging";
+import { chirpAt, type Voice } from "@/lib/ranging";
+import { createChirp } from "@/engine";
 import { createClock, perfToCtx, type Clock } from "@/lib/clock";
 import { StreamPlayer, type Chunk } from "@/lib/stream";
-import { Btn, Note, Rings, Stage } from "@/components/conductor/stage";
+import { Btn, Rings, Stage } from "@/components/conductor/stage";
 
 export const Route = createFileRoute("/speaker/$code")({
   head: ({ params }) => ({
@@ -38,7 +39,6 @@ function Speaker() {
   const [status, setStatus] = useState("Ansluter");
   const [syncMs, setSyncMs] = useState<number | null>(null);
   const [delay, setDelay] = useState(0);
-  const [micOk, setMicOk] = useState<boolean | null>(null);
   const [distance, setDistance] = useState<number | null>(null);
   const [targetM, setTargetM] = useState(2);
   const [total, setTotal] = useState(1);
@@ -49,16 +49,20 @@ function Speaker() {
   const ctxRef = useRef<AudioContext | null>(null);
   const outRef = useRef<AudioNode | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
   const bufferRef = useRef<{ url: string; buffer: AudioBuffer } | null>(null);
   const delayRef = useRef(0);
   const playRef = useRef<Playback | null>(null);
-  const earRef = useRef<Ear | null>(null);
+  const voiceRef = useRef<Voice | null>(null);
   const clockRef = useRef<Clock | null>(null);
   const streamPlayerRef = useRef<StreamPlayer | null>(null);
   const lastChunkRef = useRef(0);
 
   async function become() {
+    // Högtalaren använder ALDRIG mikrofonen. På iPhone växlar en öppen mikrofon ljudet till
+    // samtalsläge (hörluren, sämre kvalitet). "playback" = musikläge, full högtalare,
+    // och det spelar även när ljudlöst-knappen är på.
+    const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+    if (session) session.type = "playback";
     const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     const ctx = new Ctx({ latencyHint: "playback" });
     await ctx.resume();
@@ -77,15 +81,7 @@ function Speaker() {
     outRef.current = lp;
     analyserRef.current = an;
     setStarted(true);
-    try {
-      streamRef.current = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-      });
-      earRef.current = await openEar(ctx, streamRef.current);
-      setMicOk(true);
-    } catch {
-      setMicOk(false);
-    }
+    voiceRef.current = { ctx, chirp: createChirp(ctx.sampleRate) };
     const lock = async () => {
       try { await (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<unknown> } }).wakeLock?.request("screen"); } catch { /* */ }
     };
@@ -225,17 +221,11 @@ function Speaker() {
       lastChunkRef.current = performance.now();
       player.push(payload as Chunk);
     });
-    ch.on("broadcast", { event: "measure_go" }, ({ payload }) => {
-      if (payload.phoneId !== phoneId || !earRef.current) return;
-      setMeasuring(true);
-      void answerGo(earRef.current, (event, p) => ch.send({ type: "broadcast", event, payload: p }), phoneId, Number(payload.n))
-        .finally(() => setMeasuring(false));
-    });
     ch.on("broadcast", { event: "align_go" }, ({ payload }) => {
       const sync = clock.get();
-      if (payload.phoneId !== phoneId || !earRef.current || !sync) return;
+      if (payload.phoneId !== phoneId || !voiceRef.current || !sync) return;
       setMeasuring(true);
-      chirpAt(earRef.current, sync, Number(payload.at));
+      chirpAt(voiceRef.current, sync, Number(payload.at));
       setTimeout(() => setMeasuring(false), 1200);
     });
     ch.on("broadcast", { event: "room" }, ({ payload }) => { if (typeof payload.targetM === "number") setTargetM(payload.targetM); });
@@ -267,7 +257,7 @@ function Speaker() {
         <h1 className="c-h1">Din telefon blir en del av ljudet.</h1>
         <ol className="c-steps">
           <li>Skruva upp volymen till max.</li>
-          <li>Tillåt mikrofonen. Den hör ultraljudet som mäter avståndet.</li>
+          <li>Stäng av ljudlöst-läget om du kan. Telefonen spelar ändå, men högre.</li>
           <li>Lägg telefonen där du blir tillsagd, skärmen uppåt.</li>
         </ol>
       </Stage>
@@ -294,7 +284,6 @@ function Speaker() {
       </Rings>
       <div style={{ textAlign: "center" }}>
         <p style={{ fontSize: 22, fontWeight: 700 }}>{measuring ? "Mäter avståndet" : playingNow ? "Spelar" : status}</p>
-        {micOk === false && <Note tone="warn">Mikrofonen är av. Avståndet kan inte mätas, men musiken spelar.</Note>}
       </div>
     </Stage>
   );
