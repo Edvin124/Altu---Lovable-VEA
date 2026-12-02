@@ -63,7 +63,7 @@ function Index() {
       <div className="c-intro" style={{ display: "grid", gap: 16 }}>
         <h1 className="c-h1">Varje telefon i rummet blir en högtalare.</h1>
         <p className="c-lead">
-          En telefon i mitten lyssnar. Ultraljud som ingen hör synkar de andra, så ljudet når dig samtidigt från alla håll.
+          En telefon i mitten håller ihop festen. Alla andra spelar i takt, så ljudet når dig samtidigt från alla håll.
         </p>
       </div>
     </Stage>

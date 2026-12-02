@@ -386,7 +386,10 @@ function Center() {
                 return (
                   <div key={s.phoneId} className={`c-chip ${ok ? "ok" : ""}`}>
                     <span className="c-chip-n">{numbers.get(s.phoneId)}</span>
-                    <span className="c-chip-meta"><b>{ok ? `${v > 0 ? "+" : ""}${v} ms` : "Ej synkad"}</b>{d !== undefined ? `${d.toFixed(1)} m` : "fördröjning"}</span>
+                    <span className="c-chip-meta">
+                      <b>Högtalare {numbers.get(s.phoneId)}</b>
+                      {ok ? `Finsynkad ${v > 0 ? "+" : ""}${v} ms` : "I takt via klockan"}
+                    </span>
                   </div>
                 );
               })}
