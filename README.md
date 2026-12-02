@@ -12,7 +12,7 @@ En telefon är **The Conductor** och ligger där lyssnarna är. Alla andra telef
 | Lovable-konto | Spår | Prompt | Klart när |
 |---|---|---|---|
 | 1 | **APP** | [`prompts/01-APP-lovable1.md`](prompts/01-APP-lovable1.md) | 3 telefoner spelar samma låt synkat från The Conductor |
-| 2 | **MOTOR** | [`prompts/02-MOTOR-lovable2.md`](prompts/02-MOTOR-lovable2.md), sedan [`02b-MOTOR-kod-klistra-in.md`](prompts/02b-MOTOR-kod-klistra-in.md) | Två telefoner mäter avstånd inom ±20 cm |
+| 2 | **MOTOR** | [`prompts/02-MOTOR-ALLT-I-ETT.md`](prompts/02-MOTOR-ALLT-I-ETT.md) (en enda prompt) | Två telefoner mäter avstånd inom ±20 cm |
 | 3 | **HITTA** | [`prompts/03-HITTA-lovable3.md`](prompts/03-HITTA-lovable3.md) | Pipet snabbas upp mot målet, GODKÄNT visas |
 | Claude | **Motor + integration** | [`engine/`](engine/) | Ljudmotorn klar och testad (se nedan). Slår ihop spåren kl ~16:30 |
 
