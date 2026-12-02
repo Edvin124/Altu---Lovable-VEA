@@ -14,7 +14,7 @@ export const CHUNK_SAMPLES = 9600; // 400 ms
 /** Fast buffert mellan inspelning och uppspelning. Täcker nätets fördröjning och dess variation. */
 export const STREAM_LATENCY_S = 1.2;
 /** Avvikelse innan uppspelningen hoppar till rätt plats (annars spelas bitarna kant i kant). */
-const RESYNC_S = 0.02;
+const RESYNC_S = 0.01;
 
 export type Chunk = { seq: number; t: number; sr: number; d: string };
 

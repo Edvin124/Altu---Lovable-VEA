@@ -30,7 +30,7 @@ export function useParty(code: string, role: 'speaker' | 'center' | 'viewer', va
     const channel = supabase.channel(`party:${code}`, { config: { broadcast: { self: true }, presence: { key: ownId } } });
     channelRef.current = channel;
     // Mätprotokollet (src/lib/ranging.ts): mitten startar mätningen, högtalaren svarar.
-    for (const event of ['measure_go', 'distance']) channel.on('broadcast', { event }, ({ payload }) => handlersRef.current[event]?.(payload));
+    for (const event of ['measure_go', 'distance', 'room']) channel.on('broadcast', { event }, ({ payload }) => handlersRef.current[event]?.(payload));
     channel.on('broadcast', { event: 'placement' }, ({ payload }) => {
       const p = readPlacement(payload); if (!p) return;
       const member = members.get(p.phoneId);

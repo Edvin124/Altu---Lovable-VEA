@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getPhoneId, openParty, presenceList, speakerNumbers, type PresenceMeta } from "@/lib/party";
-import { answerGo, openEar, type Ear } from "@/lib/ranging";
+import { answerGo, chirpAt, openEar, type Ear } from "@/lib/ranging";
 import { createClock, perfToCtx, type Clock } from "@/lib/clock";
 import { StreamPlayer, type Chunk } from "@/lib/stream";
 import { Btn, Note, Rings, Stage } from "@/components/conductor/stage";
@@ -62,12 +62,16 @@ function Speaker() {
     await ctx.resume();
     ctxRef.current = ctx;
     // All musik går genom ett lågpassfilter: 17,5–20 kHz är reserverat för ultraljudsmätningen.
+    // Två filter i rad = brantare: musiken når upp till ca 17 kHz, mätbandet (19,5 kHz+) lämnas tyst.
     const lp = ctx.createBiquadFilter();
     lp.type = "lowpass";
-    lp.frequency.value = 16000;
+    lp.frequency.value = 17500;
+    const lp2 = ctx.createBiquadFilter();
+    lp2.type = "lowpass";
+    lp2.frequency.value = 17500;
     const an = ctx.createAnalyser();
     an.fftSize = 512;
-    lp.connect(an).connect(ctx.destination);
+    lp.connect(lp2).connect(an).connect(ctx.destination);
     outRef.current = lp;
     analyserRef.current = an;
     setStarted(true);
@@ -222,6 +226,13 @@ function Speaker() {
       setMeasuring(true);
       void answerGo(earRef.current, (event, p) => ch.send({ type: "broadcast", event, payload: p }), phoneId, Number(payload.n))
         .finally(() => setMeasuring(false));
+    });
+    ch.on("broadcast", { event: "align_go" }, ({ payload }) => {
+      const sync = clock.get();
+      if (payload.phoneId !== phoneId || !earRef.current || !sync) return;
+      setMeasuring(true);
+      chirpAt(earRef.current, sync, Number(payload.at));
+      setTimeout(() => setMeasuring(false), 1200);
     });
     ch.on("broadcast", { event: "distance" }, ({ payload }) => {
       if (payload.phoneId === phoneId && typeof payload.distanceM === "number") setDistance(payload.distanceM);

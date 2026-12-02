@@ -7,7 +7,7 @@ import { prepareSongUpload, shareSong } from "@/lib/songs.functions";
 import { getPhoneId, openParty, presenceList, speakerNumbers, type PresenceMeta } from "@/lib/party";
 import { openMic } from "@/engine";
 import { createClock, type Clock } from "@/lib/clock";
-import { CENTER_CHIRP_S, chirpAndListen, delaysFromDistances, distanceFrom, openEar, type Arrivals, type Ear } from "@/lib/ranging";
+import { ALIGN_LEAD_S, CENTER_CHIRP_S, chirpAndListen, delaysFromLags, distanceFrom, listenLag, openEar, scanRoom, type Arrivals, type Ear, type RoomScan } from "@/lib/ranging";
 
 export const Route = createFileRoute("/center/$code")({
   head: ({ params }) => ({
@@ -52,6 +52,10 @@ function Center() {
   const delaysRef = useRef(delays);
   const clockRef = useRef<Clock | null>(null);
   const liveStreamRef = useRef(false);
+  const [room, setRoom] = useState<RoomScan | null>(null);
+  const roomRef = useRef<RoomScan | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const speakersRef = useRef<PresenceMeta[]>([]);
   delaysRef.current = delays;
 
   useEffect(() => {
@@ -68,6 +72,7 @@ function Center() {
       ch.send({ type: "broadcast", event: "delays", payload: { map: delaysRef.current } });
       // Den som går med mitt i en låt ska också höras.
       if (liveStreamRef.current) ch.send({ type: "broadcast", event: "stream_on", payload: {} });
+      if (roomRef.current) ch.send({ type: "broadcast", event: "room", payload: { targetM: roomRef.current.targetM } });
     });
     ch.on("broadcast", { event: "measure_req" }, ({ payload }) => enqueue(String(payload.phoneId)));
     ch.on("broadcast", { event: "measure_report" }, ({ payload }) => {
@@ -93,10 +98,17 @@ function Center() {
   }, [playing]);
 
   const numbers = useMemo(() => speakerNumbers(peers), [peers]);
+  // Håll synken medan musiken spelar: mätbandet ligger över musiken, så det hörs inte.
+  useEffect(() => {
+    if (!playing || !earOn) return;
+    const t = setInterval(() => void syncAll(true), 30000);
+    return () => clearInterval(t);
+  }, [playing, earOn]);
   const speakers = useMemo(
     () => peers.filter((p) => p.role === "speaker").sort((a, b) => (numbers.get(a.phoneId) ?? 0) - (numbers.get(b.phoneId) ?? 0)),
     [peers, numbers],
   );
+  speakersRef.current = speakers;
   const allReady = speakers.length > 0 && !!songUrl && speakers.every((s) => s.ready && s.songUrl === songUrl);
 
   function enqueue(id: string) {
@@ -192,22 +204,56 @@ function Center() {
     send("stop", {});
     setPlaying(false);
   }
-  async function calibrate() {
-    if (!earRef.current) { setStatus("Starta mikrofonen först"); return; }
-    setStatus("Kalibrerar…");
-    speakers.forEach((s) => enqueue(s.phoneId));
-    while (busyRef.current || queueRef.current.length) await new Promise((r) => setTimeout(r, 200));
-    setDistances((dist) => {
-      const ids = speakers.map((s) => s.phoneId).filter((id) => dist[id] !== undefined);
-      if (!ids.length) { setStatus("Ingen mätning lyckades. Höj volymen eller flytta närmare."); return dist; }
-      const auto = delaysFromDistances(Object.fromEntries(ids.map((id) => [id, dist[id]!])));
-      const map = { ...delaysRef.current, ...auto };
-      setDelays(map);
-      send("delays", { map });
-      setStatus(`Kalibrerat ${ids.length} av ${speakers.length}`);
-      return dist;
-    });
+  /** Akustisk synk: varje högtalare piper vid en gemensam tid, mitten hör när det faktiskt kommer fram. */
+  async function syncAll(quiet = false) {
+    const ear = earRef.current;
+    const sync = clockRef.current?.get();
+    if (!ear || !sync) { if (!quiet) setStatus("Starta mikrofonen först"); return; }
+    while (busyRef.current) await new Promise((r) => setTimeout(r, 100));
+    busyRef.current = true;
+    setSyncing(true);
+    if (!quiet) setStatus("Synkar …");
+    const lags: Record<string, number> = {};
+    try {
+      for (const sp of speakersRef.current) {
+        const at = sync.getSyncTime(performance.now() / 1000) + ALIGN_LEAD_S;
+        send("align_go", { phoneId: sp.phoneId, at });
+        const lag = await listenLag(ear, sync, at);
+        if (lag !== null) lags[sp.phoneId] = lag;
+      }
+    } finally {
+      busyRef.current = false;
+      setSyncing(false);
+      void pump();
+    }
+    const n = Object.keys(lags).length;
+    if (!n) { if (!quiet) setStatus("Hörde inga högtalare. Volym på max och närmare mitten."); return; }
+    const map = { ...delaysRef.current, ...delaysFromLags(lags) };
+    setDelays(map);
+    send("delays", { map });
+    const spread = Math.round((Math.max(...Object.values(lags)) - Math.min(...Object.values(lags))) * 1000);
+    if (!quiet) setStatus(`Synkat ${n} av ${speakersRef.current.length}. Skillnaden var ${spread} ms, nu utjämnad.`);
   }
+
+  async function scan() {
+    const ear = earRef.current;
+    if (!ear) return;
+    while (busyRef.current) await new Promise((r) => setTimeout(r, 100));
+    busyRef.current = true;
+    setStatus("Lyssnar på rummet …");
+    try {
+      const r = await scanRoom(ear);
+      if (!r) { setStatus("Hörde inget eko. Lägg telefonen plant och försök igen."); return; }
+      setRoom(r);
+      roomRef.current = r;
+      send("room", { targetM: r.targetM });
+      setStatus("");
+    } finally {
+      busyRef.current = false;
+      void pump();
+    }
+  }
+
   function setDelay(id: string, ms: number) {
     const map = { ...delays, [id]: ms };
     setDelays(map);
@@ -229,9 +275,12 @@ function Center() {
           {!earOn ? (
             <Btn kind="signal" onClick={() => void startEar()}>Starta mikrofonen</Btn>
           ) : (
-            <Btn kind="signal" onClick={() => void calibrate()} disabled={!speakers.length}>
-              Mät alla högtalare {placed ? `(${placed}/${speakers.length})` : ""}
-            </Btn>
+            <div className="c-row">
+              <Btn kind="ghost" onClick={() => void scan()} disabled={syncing}>Skanna rummet</Btn>
+              <Btn kind="signal" onClick={() => void syncAll()} disabled={!speakers.length || syncing}>
+                {syncing ? "Synkar …" : "Synka högtalarna"}
+              </Btn>
+            </div>
           )}
           <div className="c-row">
             <Btn onClick={play} disabled={!canPlay || playing}>Spela</Btn>
@@ -251,6 +300,13 @@ function Center() {
       <p className="c-small c-center" style={{ textAlign: "center" }}>
         Skanna för att bli högtalare. Lägg den här telefonen där ni ska dansa.
       </p>
+
+      {room && (
+        <Note tone="ok">
+          Närmaste vägg ca {room.nearestM.toFixed(1)} m, längsta eko {room.farthestM.toFixed(1)} m.
+          Högtalarna placeras {room.targetM.toFixed(1)} m från mitten.
+        </Note>
+      )}
 
       <div className="c-seg" role="group" aria-label="Ljudkälla">
         <button aria-pressed={source === "stream"} onClick={() => setSource("stream")}>Från en dator</button>
