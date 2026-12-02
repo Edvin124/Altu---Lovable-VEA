@@ -1,52 +1,74 @@
-// Gemensam klocka: mitten kör SyncServer (@ircam/sync), alla andra kör SyncClient.
-// Används av högtalare och av datorn som strömmar, så att alla menar samma sak med "nu".
+// Gemensam klocka för alla enheter: serverns tid, mätt NTP-stil (se nedan).
+// Används av mitten, högtalare och datorn som strömmar, så att alla menar samma sak med "nu".
 import type { openParty } from "@/lib/party";
 
 type Channel = ReturnType<typeof openParty>;
 
 export type SyncClientT = {
-  start: (send: unknown, receive: unknown, report: unknown) => void;
-  stop: () => void;
-  getLocalTime: (sync?: number) => number;
-  getSyncTime: (local?: number) => number;
+  /** Gemensam tid (sekunder) -> lokal performance.now()-tid (sekunder). */
+  getLocalTime: (sync: number) => number;
+  /** Lokal performance.now()-tid (sekunder) -> gemensam tid (sekunder). */
+  getSyncTime: (local: number) => number;
 };
 
 export type Clock = {
-  /** Anropa FÖRE ch.subscribe(), så att pong-lyssnaren finns från start. */
+  /** Finns kvar för att anroparna inte ska behöva ändras. Gör inget längre. */
   attach: () => void;
-  /** Anropa när kanalen är SUBSCRIBED. */
+  /** Startar synken. Löses när första mätserien är klar. */
   start: () => Promise<SyncClientT>;
   stop: () => void;
   get: () => SyncClientT | null;
 };
 
-export function createClock(ch: Channel, phoneId: string, onPrecisionMs?: (ms: number) => void): Clock {
-  let sync: SyncClientT | null = null;
-  let pongCb: ((id: number, a: number, b: number, c: number) => void) | null = null;
+// Varför servern och inte mitten-telefonen: förut var mitten klockserver via realtidskanalen.
+// Varje mätning tog en rundtur via kanalen (ca 100 ms) och allt dog om mitten låste skärmen.
+// Nu frågar varje enhet servern direkt, NTP-stil: skicka t0, få serverns tid, ta emot vid t1.
+// Med kortast rundtur är felet högst halva rundturen, och vi väljer den bästa av flera försök.
+const BURST = 8;
+const REFRESH_MS = 15000;
+
+type Sample = { rtt: number; offset: number; at: number };
+
+export function createClock(_ch: Channel, _phoneId: string, onPrecisionMs?: (ms: number) => void): Clock {
+  let best: Sample | null = null;
+  let timer: ReturnType<typeof setInterval> | null = null;
+  let stopped = false;
+  const api: SyncClientT = {
+    getSyncTime: (local) => (local * 1000 + (best?.offset ?? 0)) / 1000,
+    getLocalTime: (sync) => (sync * 1000 - (best?.offset ?? 0)) / 1000,
+  };
+
+  async function sample(): Promise<Sample | null> {
+    const { serverNow } = await import("@/lib/time.functions");
+    const t0 = performance.now();
+    const { t } = await serverNow();
+    const t1 = performance.now();
+    const rtt = t1 - t0;
+    if (rtt > 800) return null; // kallstart eller dåligt nät: lita inte på den
+    return { rtt, offset: t - (t0 + t1) / 2, at: t1 };
+  }
+
+  async function burst() {
+    for (let i = 0; i < BURST && !stopped; i++) {
+      try {
+        const s = await sample();
+        // Behåll den skarpaste mätningen, men låt en äldre än 60 s ersättas (klockor glider lite).
+        if (s && (!best || s.rtt <= best.rtt || s.at - best.at > 60000)) best = s;
+      } catch { /* nätet hackade, nästa försök */ }
+    }
+    if (best) onPrecisionMs?.(best.rtt / 2);
+  }
+
   return {
-    attach() {
-      ch.on("broadcast", { event: "pong" }, ({ payload }) => {
-        if (payload.phoneId !== phoneId || !pongCb) return;
-        pongCb(payload.pingId, payload.t0, payload.serverPingTime, payload.serverPongTime);
-      });
-    },
+    attach() {},
     async start() {
-      const mod = await import("@ircam/sync");
-      const SyncClient = (mod as unknown as { SyncClient: new (f: () => number, o?: object) => SyncClientT }).SyncClient;
-      sync = new SyncClient(() => performance.now() / 1000, { pingSeriesDelay: { min: 3, max: 6 }, pingSeriesPeriod: 0.15 });
-      sync.start(
-        (pingId: number, clientPingTime: number) => {
-          ch.send({ type: "broadcast", event: "ping", payload: { phoneId, t0: clientPingTime, pingId } });
-        },
-        (cb: typeof pongCb) => { pongCb = cb; },
-        (report: { travelDuration?: number; connection?: string }) => {
-          if (report.connection === "online" && report.travelDuration !== undefined) onPrecisionMs?.(report.travelDuration * 500);
-        },
-      );
-      return sync;
+      stopped = false;
+      await burst();
+      timer = setInterval(() => void burst(), REFRESH_MS);
+      return api;
     },
-    stop() { sync?.stop(); },
-    get: () => sync,
+    stop() { stopped = true; if (timer) clearInterval(timer); },
+    get: () => (best ? api : null),
   };
 }
 

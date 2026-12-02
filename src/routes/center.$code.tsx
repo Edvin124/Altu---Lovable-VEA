@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { prepareSongUpload, shareSong } from "@/lib/songs.functions";
 import { getPhoneId, openParty, presenceList, speakerNumbers, type PresenceMeta } from "@/lib/party";
 import { openMic } from "@/engine";
+import { createClock, type Clock } from "@/lib/clock";
 import { CENTER_CHIRP_S, chirpAndListen, delaysFromDistances, distanceFrom, openEar, type Arrivals, type Ear } from "@/lib/ranging";
 
 export const Route = createFileRoute("/center/$code")({
@@ -49,6 +50,7 @@ function Center() {
   const chRef = useRef<Channel | null>(null);
   const metaRef = useRef<PresenceMeta | null>(null);
   const delaysRef = useRef(delays);
+  const clockRef = useRef<Clock | null>(null);
   const liveStreamRef = useRef(false);
   delaysRef.current = delays;
 
@@ -58,11 +60,8 @@ function Center() {
     const ch = openParty(code, phoneId);
     chRef.current = ch;
     metaRef.current = { phoneId, role: "center", joinedAt: Date.now() };
-    const t0 = performance.now();
-    const hostTime = () => (performance.now() - t0) / 1000;
-    let server: { start: (s: unknown, r: unknown) => void } | null = null;
-    let pingCb: ((id: number, t: number) => void) | null = null;
-    let replyTo = "";
+    const clock = createClock(ch, phoneId);
+    clockRef.current = clock;
 
     ch.on("presence", { event: "sync" }, () => setPeers(presenceList(ch.presenceState<PresenceMeta>())));
     ch.on("broadcast", { event: "join" }, () => {
@@ -70,31 +69,12 @@ function Center() {
       // Den som går med mitt i en låt ska också höras.
       if (liveStreamRef.current) ch.send({ type: "broadcast", event: "stream_on", payload: {} });
     });
-    ch.on("broadcast", { event: "ping" }, ({ payload }) => {
-      if (!pingCb) return;
-      replyTo = payload.phoneId;
-      pingCb(payload.pingId, payload.t0);
-    });
     ch.on("broadcast", { event: "measure_req" }, ({ payload }) => enqueue(String(payload.phoneId)));
     ch.on("broadcast", { event: "measure_report" }, ({ payload }) => {
       reportsRef.current.get(Number(payload.n))?.(payload.fail ? null : payload);
     });
 
-    import("@ircam/sync").then((mod) => {
-      const SyncServer = (mod as unknown as { SyncServer: new (f: () => number) => typeof server }).SyncServer;
-      server = new SyncServer(hostTime);
-      server!.start(
-        (pingId: number, clientPingTime: number, serverPingTime: number, serverPongTime: number) => {
-          ch.send({
-            type: "broadcast",
-            event: "pong",
-            payload: { phoneId: replyTo, t0: clientPingTime, tHost: serverPongTime * 1000, pingId, serverPingTime, serverPongTime },
-          });
-        },
-        (cb: (id: number, t: number) => void) => { pingCb = cb; },
-      );
-    });
-    (window as unknown as { __hostNowMs: () => number }).__hostNowMs = () => hostTime() * 1000;
+    void clock.start();
 
     ch.subscribe(async (s) => {
       if (s === "SUBSCRIBED") {
@@ -102,7 +82,7 @@ function Center() {
         ch.send({ type: "broadcast", event: "join", payload: { phoneId, role: "center" } });
       }
     });
-    return () => { supabase.removeChannel(ch); };
+    return () => { clock.stop(); supabase.removeChannel(ch); };
   }, [code]);
 
   // 120 BPM pulse while playing
@@ -196,8 +176,10 @@ function Center() {
   function send(event: string, payload: Record<string, unknown>) {
     chRef.current?.send({ type: "broadcast", event, payload });
   }
+  /** Gemensam tid i ms (serverns klocka). */
   function hostNow() {
-    return (window as unknown as { __hostNowMs: () => number }).__hostNowMs();
+    const c = clockRef.current?.get();
+    return c ? c.getSyncTime(performance.now() / 1000) * 1000 : Date.now();
   }
   function play() {
     send("delays", { map: delays });
