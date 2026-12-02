@@ -35,3 +35,4 @@ use the editor.
 - Speaker numbers = presence join order; computed identically on every phone, no extra message.
 - All ultrasound engine calls go through `src/engine/index.ts` (placeholder, replaced later).
 - Songs bucket is private (workspace blocks public buckets); center shares a 24h signed URL.
+- Songs bucket has no client storage policies: uploads/reads go through server fns in `src/lib/songs.functions.ts` (signed upload token + 24h signed URL). Why: app has no sign-in, so open policies exposed every file.

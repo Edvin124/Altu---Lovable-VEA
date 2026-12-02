@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Btn, Note, Rings, Stage } from "@/components/conductor/stage";
 import { supabase } from "@/integrations/supabase/client";
+import { prepareSongUpload, shareSong } from "@/lib/songs.functions";
 import { getPhoneId, openParty, presenceList, speakerNumbers, type PresenceMeta } from "@/lib/party";
 import { openMic } from "@/engine";
 import { CENTER_CHIRP_S, chirpAndListen, delaysFromDistances, distanceFrom, openEar, type Arrivals, type Ear } from "@/lib/ranging";
@@ -174,12 +175,17 @@ function Center() {
   async function upload(file: File) {
     setUploading(true);
     setStatus("Laddar upp…");
-    const path = `${code}/${Date.now()}-${file.name.replace(/[^\w.-]/g, "_")}`;
-    const up = await supabase.storage.from("songs").upload(path, file, { contentType: file.type || "audio/mpeg" });
-    if (up.error) { setStatus("Uppladdning misslyckades"); setUploading(false); return; }
-    const signed = await supabase.storage.from("songs").createSignedUrl(path, 60 * 60 * 24);
+    let path: string, signedUrl: string;
+    try {
+      const prep = await prepareSongUpload({ data: { code, fileName: file.name } });
+      path = prep.path;
+      const up = await supabase.storage.from("songs").uploadToSignedUrl(path, prep.token, file, { contentType: file.type || "audio/mpeg" });
+      if (up.error) throw up.error;
+    } catch { setStatus("Uppladdning misslyckades"); setUploading(false); return; }
+    try { signedUrl = (await shareSong({ data: { path } })).url; }
+    catch { setUploading(false); setStatus("Kunde inte dela låten"); return; }
     setUploading(false);
-    if (signed.error || !signed.data) { setStatus("Kunde inte dela låten"); return; }
+    const signed = { data: { signedUrl } };
     setSongUrl(signed.data.signedUrl);
     setSongName(file.name);
     setStatus("");
