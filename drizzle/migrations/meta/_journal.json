@@ -15,6 +15,13 @@
       "when": 1796224605430,
       "tag": "0001_apply_songs_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796224790658,
+      "tag": "0002_close_songs_storage_rules",
+      "breakpoints": true
     }
   ]
 }
