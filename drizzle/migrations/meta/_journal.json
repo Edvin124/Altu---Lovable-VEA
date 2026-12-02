@@ -8,6 +8,13 @@
       "when": 1796221297578,
       "tag": "0000_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796224605430,
+      "tag": "0001_apply_songs_policies",
+      "breakpoints": true
     }
   ]
 }
