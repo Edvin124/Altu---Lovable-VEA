@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Conductor rules
+- Realtime contract (channel `party:<CODE>`, message names) is shared with sibling projects; do not rename. Extras added here: `stop {}` broadcast, presence meta carries `songUrl` (center) and `ready`/`progress` (speakers).
+- Clock sync uses @ircam/sync over broadcast ping/pong (extra fields pingId, serverPingTime, serverPongTime); host time is ms since center page load. Imported dynamically in effects (CJS, browser-only).
+- Speaker numbers = presence join order; computed identically on every phone, no extra message.
+- All ultrasound engine calls go through `src/engine/index.ts` (placeholder, replaced later).
+- Songs bucket is private (workspace blocks public buckets); center shares a 24h signed URL.
