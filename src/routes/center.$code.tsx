@@ -109,6 +109,13 @@ function Center() {
     [peers, numbers],
   );
   speakersRef.current = speakers;
+  // Ny högtalare? Synka automatiskt några sekunder efter att den gått med.
+  const speakerCount = speakers.length;
+  useEffect(() => {
+    if (!earOn || !speakerCount) return;
+    const t = setTimeout(() => void syncAll(true), 4000);
+    return () => clearTimeout(t);
+  }, [speakerCount, earOn]);
   const allReady = speakers.length > 0 && !!songUrl && speakers.every((s) => s.ready && s.songUrl === songUrl);
 
   function enqueue(id: string) {
@@ -193,8 +200,10 @@ function Center() {
     const c = clockRef.current?.get();
     return c ? c.getSyncTime(performance.now() / 1000) * 1000 : Date.now();
   }
-  function play() {
-    send("delays", { map: delays });
+  async function play() {
+    // Synka alltid precis innan musiken startar, så ingen behöver komma ihåg det.
+    if (earRef.current) await syncAll(true);
+    send("delays", { map: delaysRef.current });
     if (source === "stream") { liveStreamRef.current = true; send("stream_on", {}); setPlaying(true); return; }
     send("play", { songUrl, startAtHost: hostNow() + 3000 });
     setTimeout(() => setPlaying(true), 3000);
@@ -278,12 +287,12 @@ function Center() {
             <div className="c-row">
               <Btn kind="ghost" onClick={() => void scan()} disabled={syncing}>Skanna rummet</Btn>
               <Btn kind="signal" onClick={() => void syncAll()} disabled={!speakers.length || syncing}>
-                {syncing ? "Synkar …" : "Synka högtalarna"}
+                {syncing ? "Synkar …" : "Synka igen"}
               </Btn>
             </div>
           )}
           <div className="c-row">
-            <Btn onClick={play} disabled={!canPlay || playing}>Spela</Btn>
+            <Btn onClick={() => void play()} disabled={!canPlay || playing}>Spela</Btn>
             <Btn kind="danger" onClick={stop} disabled={!playing}>Stoppa</Btn>
           </div>
           {status && <Note>{status}</Note>}

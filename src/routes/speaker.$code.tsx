@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getPhoneId, openParty, presenceList, speakerNumbers, type PresenceMeta } from "@/lib/party";
@@ -40,6 +40,8 @@ function Speaker() {
   const [delay, setDelay] = useState(0);
   const [micOk, setMicOk] = useState<boolean | null>(null);
   const [distance, setDistance] = useState<number | null>(null);
+  const [targetM, setTargetM] = useState(2);
+  const [total, setTotal] = useState(1);
   const [measuring, setMeasuring] = useState(false);
   const [level, setLevel] = useState(0);
   const [live, setLive] = useState(false);
@@ -202,7 +204,9 @@ function Speaker() {
 
     ch.on("presence", { event: "sync" }, () => {
       const list = presenceList(ch.presenceState<PresenceMeta>());
-      setNumber(speakerNumbers(list).get(phoneId) ?? null);
+      const nums = speakerNumbers(list);
+      setNumber(nums.get(phoneId) ?? null);
+      setTotal(Math.max(1, nums.size));
       const center = list.find((m) => m.role === "center" && m.songUrl) ?? list.find((m) => m.role === "center");
       if (center?.songUrl) void load(center.songUrl);
       else if (!center) setStatus("Väntar på mitten");
@@ -234,6 +238,7 @@ function Speaker() {
       chirpAt(earRef.current, sync, Number(payload.at));
       setTimeout(() => setMeasuring(false), 1200);
     });
+    ch.on("broadcast", { event: "room" }, ({ payload }) => { if (typeof payload.targetM === "number") setTargetM(payload.targetM); });
     ch.on("broadcast", { event: "distance" }, ({ payload }) => {
       if (payload.phoneId === phoneId && typeof payload.distanceM === "number") setDistance(payload.distanceM);
     });
@@ -274,7 +279,10 @@ function Speaker() {
     <Stage code={code} role="Högtalare"
       footer={
         <>
-          <Link to="/place" search={{ code }} className="c-btn c-btn-signal">Hitta min plats</Link>
+          <p className="c-lead" style={{ textAlign: "center", margin: "0 auto" }}>
+            Lägg telefonen ca <b className="c-signal">{targetM.toFixed(1)} m</b> från mitten, vid{" "}
+            <b className="c-signal">kl {clockHour(number ?? 1, total)}</b>. Exakt plats spelar ingen roll, synken mäts automatiskt.
+          </p>
           <p className="c-small" style={{ textAlign: "center" }}>
             Synk ±{syncMs === null ? "–" : syncMs.toFixed(1)} ms · fördröjning {delay > 0 ? "+" : ""}{delay} ms
             {distance !== null && <> · <span className="c-signal">{distance.toFixed(2)} m</span> från mitten</>}
@@ -290,4 +298,10 @@ function Speaker() {
       </div>
     </Stage>
   );
+}
+
+/** Sprid högtalarna jämnt runt mitten: högtalare n av N får en klockposition (12 = rakt fram). */
+function clockHour(n: number, total: number) {
+  const h = Math.round(((n - 1) * 12) / total) % 12;
+  return h === 0 ? 12 : h;
 }
