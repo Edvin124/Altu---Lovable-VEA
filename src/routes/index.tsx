@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { makeCode } from "@/lib/party";
-import { Btn, Mark, Rings, Stage } from "@/components/conductor/stage";
+import { Btn, Mark, Note, Rings, Stage } from "@/components/conductor/stage";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -21,6 +21,7 @@ function Index() {
   const navigate = useNavigate();
   const [code, setCode] = useState("");
   const valid = /^[A-Z]{4}$/.test(code);
+  const install = useInstall();
   return (
     <Stage
       footer={
@@ -43,6 +44,10 @@ function Index() {
             />
             <Btn kind="ghost" type="submit" disabled={!valid}>Bli högtalare</Btn>
           </form>
+          {install.kind === "prompt" && <Btn kind="ghost" onClick={install.run}>Installera appen</Btn>}
+          {install.kind === "ios" && (
+            <Note>Lägg Conductor på hemskärmen: tryck på Dela-knappen i Safari och välj Lägg till på hemskärmen.</Note>
+          )}
         </>
       }
     >
@@ -55,4 +60,32 @@ function Index() {
       </p>
     </Stage>
   );
+}
+
+type InstallEvent = Event & { prompt: () => Promise<void> };
+
+/**
+ * Vilken installationshjälp som passar telefonen.
+ * Android och Chrome: webbläsaren skickar beforeinstallprompt, då visar vi en egen knapp.
+ * iPhone: Safari har ingen sådan händelse, så vi förklarar Dela-menyn i stället.
+ * Redan installerad (standalone): visa ingenting.
+ */
+function useInstall() {
+  const [state, setState] = useState<{ kind: "none" | "ios" | "prompt"; run: () => void }>({ kind: "none", run: () => {} });
+  useEffect(() => {
+    const standalone =
+      window.matchMedia("(display-mode: standalone)").matches ||
+      (navigator as unknown as { standalone?: boolean }).standalone === true;
+    if (standalone) return;
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    if (ios) setState({ kind: "ios", run: () => {} });
+    const onPrompt = (e: Event) => {
+      e.preventDefault();
+      const ev = e as InstallEvent;
+      setState({ kind: "prompt", run: () => { void ev.prompt(); setState({ kind: "none", run: () => {} }); } });
+    };
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    return () => window.removeEventListener("beforeinstallprompt", onPrompt);
+  }, []);
+  return state;
 }
