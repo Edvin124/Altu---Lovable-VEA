@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decode, encode, StreamPlayer, STREAM_LATENCY_S } from "./stream";
+import { CHUNK_SAMPLES, decode, encode, StreamPlayer, STREAM_LATENCY_S } from "./stream";
 import type { SyncClientT } from "./clock";
 
 // Låtsas-AudioContext: räknar var bitarna schemaläggs.
@@ -17,10 +17,16 @@ function fakeCtx(now = 10) {
 const sync: SyncClientT = { getSyncTime: (l) => l + 100, getLocalTime: (s) => s - 100 };
 
 describe("stream", () => {
+  it("en 2 s-bit ryms med marginal i Supabase gräns på 256 KB", () => {
+    const d = encode(new Float32Array(CHUNK_SAMPLES).map((_, i) => Math.sin(i / 7) * 0.8));
+    expect(d.length).toBeLessThan(256 * 1024 * 0.5);
+  });
+
   it("kodar och avkodar ljud utan större fel", () => {
     const f = new Float32Array([0, 0.5, -0.5, 0.99, -1]);
     const back = decode(encode(f));
-    back.forEach((v, i) => expect(Math.abs(v - f[i]!)).toBeLessThan(1e-4));
+    // mu-law: felet är litet i förhållande till nivån (och exakt noll för tystnad)
+    back.forEach((v, i) => expect(Math.abs(v - f[i]!)).toBeLessThan(0.03 * Math.abs(f[i]!) + 0.002));
   });
 
   it("spelar en bit vid klocktid + buffert + egen fördröjning", () => {

@@ -34,6 +34,7 @@ export function SoundField({
   ping = null,
   highlight = null,
   getLevel,
+  getSpin,
   bpm = 120,
   children,
   label,
@@ -45,15 +46,17 @@ export function SoundField({
   /** Id på "den här" högtalaren (på högtalarens egen skärm). */
   highlight?: string | null;
   /** Ljudnivå 0..1, läses varje bildruta utan att React renderar om. */
-  getLevel?: () => number;
+  getLevel?: (() => number) | undefined;
+  /** Var det snurrande ljudet är (0..1 runt ringen), eller undefined när det inte snurrar. */
+  getSpin?: (() => number) | undefined;
   bpm?: number;
   children?: ReactNode;
   label: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   // Allt som animationen läser ligger i en ref, så loopen startas en gång och aldrig om.
-  const live = useRef({ dots, playing, ping, highlight, getLevel, bpm });
-  live.current = { dots, playing, ping, highlight, getLevel, bpm };
+  const live = useRef({ dots, playing, ping, highlight, getLevel, getSpin, bpm });
+  live.current = { dots, playing, ping, highlight, getLevel, getSpin, bpm };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -153,6 +156,22 @@ export function SoundField({
         ctx.stroke();
       }
 
+      // Det snurrande ljudet: en ljuskägla från mitten som sveper runt ringen.
+      const spin = s.getSpin?.();
+      if (spin !== undefined) {
+        const a = spin * Math.PI * 2 - Math.PI / 2;
+        const beam = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 1.15);
+        beam.addColorStop(0, rgba(C.mint, 0.0));
+        beam.addColorStop(0.5, rgba(C.mint, 0.22));
+        beam.addColorStop(1, rgba(C.mint, 0));
+        ctx.fillStyle = beam;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, R * 1.15, a - 0.42, a + 0.42);
+        ctx.closePath();
+        ctx.fill();
+      }
+
       // Kärnan: mitten-telefonen. Blixtrar när vågorna möts.
       coreFlash *= 0.9;
       const coreR = R * 0.08 * (1 + coreFlash * 0.6 + lvl * 0.25);
@@ -170,7 +189,12 @@ export function SoundField({
         const me = s.highlight === d.id;
         const pinging = s.ping === d.id;
         const breathe = reduce ? 0 : Math.sin(t * 1.6 + i) * 0.5 + 0.5;
-        const base = me ? 11 : 8;
+        let base = me ? 11 : 8;
+        if (spin !== undefined) {
+          let dd = Math.abs(spin - i / n) % 1;
+          if (dd > 0.5) dd = 1 - dd;
+          base *= 1 + Math.exp(-((dd / 0.16) ** 2)) * 0.7; // högtalaren som spelar starkast just nu växer
+        }
         const r = base * (1 + (s.playing ? lvl * 0.35 : breathe * 0.08));
         if (me || pinging) {
           ctx.strokeStyle = rgba(pinging ? C.steel : C.mint, 0.5);

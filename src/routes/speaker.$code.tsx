@@ -8,6 +8,10 @@ import { createClock, perfToCtx, type Clock } from "@/lib/clock";
 import { StreamPlayer, type Chunk } from "@/lib/stream";
 import { Btn, Stage, Status } from "@/components/conductor/stage";
 import { SoundField } from "@/components/conductor/field";
+import { LIGHT_PERIOD_S, lightPhase, nearness, ringPos, spinGain, spinPhase } from "@/lib/fx";
+
+/** Ljusshowens färger, i paletten. Byts varannat varv, samtidigt på alla telefoner. */
+const LIGHT_COLORS = ["#A7F6DD", "#3442A2", "#6588B3"];
 
 export const Route = createFileRoute("/speaker/$code")({
   head: ({ params }) => ({
@@ -59,6 +63,12 @@ function Speaker() {
   const clockRef = useRef<Clock | null>(null);
   const streamPlayerRef = useRef<StreamPlayer | null>(null);
   const lastChunkRef = useRef(0);
+  // Effekterna läses varje bildruta, därför refs och inte state.
+  const fxRef = useRef({ light: true, spin: false });
+  const volRef = useRef<GainNode | null>(null);
+  const lightRef = useRef<HTMLDivElement | null>(null);
+  const numberRef = useRef<number | null>(null);
+  const totalRef = useRef(1);
 
   async function become() {
     // Högtalaren använder ALDRIG mikrofonen. På iPhone växlar en öppen mikrofon ljudet till
@@ -81,7 +91,11 @@ function Speaker() {
     const an = ctx.createAnalyser();
     an.fftSize = 512;
     lp.connect(lp2).connect(an).connect(ctx.destination);
-    outRef.current = lp;
+    // Volymen först i kedjan: det snurrande ljudet skruvar den upp och ner.
+    const vol = ctx.createGain();
+    vol.connect(lp);
+    volRef.current = vol;
+    outRef.current = vol;
     analyserRef.current = an;
     setStarted(true);
     voiceRef.current = { ctx, chirp: createChirp(ctx.sampleRate) };
@@ -105,7 +119,31 @@ function Speaker() {
         for (let i = 0; i < data.length; i++) { const v = (data[i]! - 128) / 128; sum += v * v; }
         levelRef.current = levelRef.current * 0.6 + Math.min(1, Math.sqrt(sum / data.length) * 4) * 0.4;
       }
-      setLive(!!playRef.current || performance.now() - lastChunkRef.current < 1500);
+      const isLive = !!playRef.current || performance.now() - lastChunkRef.current < 3500;
+      setLive(isLive);
+
+      // Effekter: alla telefoner räknar samma sak ur den gemensamma klockan, så de är i takt
+      // utan att något skickas över nätet.
+      const f = fxRef.current;
+      const sync = clockRef.current?.get() ?? null;
+      const pos = ringPos(numberRef.current ?? 1, totalRef.current);
+      const vol = volRef.current;
+      if (vol) {
+        const g = f.spin && isLive ? spinGain(spinPhase(sync), pos) : 1;
+        if (Math.abs(vol.gain.value - g) > 0.01) vol.gain.setTargetAtTime(g, vol.context.currentTime, 0.04);
+      }
+      const light = lightRef.current;
+      if (light) {
+        let o = 0;
+        if (f.light && isLive) {
+          o = f.spin
+            ? nearness(spinPhase(sync), pos, 0.16) * 0.9
+            : Math.max(levelRef.current * 0.75, nearness(lightPhase(sync), pos, 0.12) * 0.55);
+        }
+        light.style.opacity = o.toFixed(3);
+        const lap = Math.floor((sync ? sync.getSyncTime(performance.now() / 1000) : 0) / LIGHT_PERIOD_S / 2) % 3;
+        light.style.background = LIGHT_COLORS[lap]!;
+      }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -231,6 +269,9 @@ function Speaker() {
       chirpAt(voiceRef.current, sync, Number(payload.at));
       setTimeout(() => setMeasuring(false), 1200);
     });
+    ch.on("broadcast", { event: "fx" }, ({ payload }) => {
+      fxRef.current = { light: !!payload.light, spin: !!payload.spin };
+    });
     ch.on("broadcast", { event: "room" }, ({ payload }) => { if (typeof payload.targetM === "number") setTargetM(payload.targetM); });
     ch.on("broadcast", { event: "distance" }, ({ payload }) => {
       if (payload.phoneId === phoneId && typeof payload.distanceM === "number") setDistance(payload.distanceM);
@@ -270,6 +311,8 @@ function Speaker() {
   }
 
   const playingNow = live;
+  numberRef.current = number;
+  totalRef.current = total;
   // Rita alla högtalare runt mitten, med den här telefonen markerad på sin plats.
   const n = Math.max(total, number ?? 1);
   const dots = Array.from({ length: n }, (_, i) => ({ id: i + 1 === number ? "me" : `p${i + 1}`, label: i + 1, ok: true }));
@@ -294,9 +337,11 @@ function Speaker() {
         ping={measuring ? "me" : null}
         getLevel={() => levelRef.current}
         label={`Högtalare ${number ?? ""} av ${n}`}
+        getSpin={fxRef.current.spin && playingNow ? () => spinPhase(clockRef.current?.get() ?? null) : undefined}
       >
         <span className="c-big" aria-hidden="true">{number ?? "–"}</span>
       </SoundField>
+      <div ref={lightRef} className="c-light" aria-hidden="true" />
       <Status tone={measuring ? "busy" : playingNow ? "live" : "idle"}>
         {measuring ? "Synkar med mitten" : playingNow ? "Spelar" : status}
       </Status>

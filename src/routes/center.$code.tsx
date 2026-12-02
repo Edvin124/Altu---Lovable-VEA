@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Btn, Logo, Note, Stage, Status } from "@/components/conductor/stage";
 import { SoundField } from "@/components/conductor/field";
+import { spinPhase } from "@/lib/fx";
 import { supabase } from "@/integrations/supabase/client";
 import { prepareSongUpload, shareSong } from "@/lib/songs.functions";
 import { getPhoneId, openParty, presenceList, speakerNumbers, type PresenceMeta } from "@/lib/party";
@@ -57,6 +58,10 @@ function Center() {
   const roomRef = useRef<RoomScan | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [pinging, setPinging] = useState<string | null>(null);
+  // Effekter som alla högtalare kör i takt via den gemensamma klockan.
+  const [fx, setFx] = useState({ light: true, spin: false });
+  const fxRef = useRef(fx);
+  fxRef.current = fx;
   const speakersRef = useRef<PresenceMeta[]>([]);
   delaysRef.current = delays;
 
@@ -75,6 +80,7 @@ function Center() {
       // Den som går med mitt i en låt ska också höras.
       if (liveStreamRef.current) ch.send({ type: "broadcast", event: "stream_on", payload: {} });
       if (roomRef.current) ch.send({ type: "broadcast", event: "room", payload: { targetM: roomRef.current.targetM } });
+      ch.send({ type: "broadcast", event: "fx", payload: fxRef.current });
     });
     ch.on("broadcast", { event: "measure_req" }, ({ payload }) => enqueue(String(payload.phoneId)));
     ch.on("broadcast", { event: "measure_report" }, ({ payload }) => {
@@ -100,24 +106,11 @@ function Center() {
   }, [playing]);
 
   const numbers = useMemo(() => speakerNumbers(peers), [peers]);
-  // Håll synken medan musiken spelar: mätbandet ligger över musiken, så det hörs inte.
-  useEffect(() => {
-    if (!playing || !earOn) return;
-    const t = setInterval(() => void syncAll(true), 30000);
-    return () => clearInterval(t);
-  }, [playing, earOn]);
   const speakers = useMemo(
     () => peers.filter((p) => p.role === "speaker").sort((a, b) => (numbers.get(a.phoneId) ?? 0) - (numbers.get(b.phoneId) ?? 0)),
     [peers, numbers],
   );
   speakersRef.current = speakers;
-  // Ny högtalare? Synka automatiskt några sekunder efter att den gått med.
-  const speakerCount = speakers.length;
-  useEffect(() => {
-    if (!earOn || !speakerCount) return;
-    const t = setTimeout(() => void syncAll(true), 4000);
-    return () => clearTimeout(t);
-  }, [speakerCount, earOn]);
   const allReady = speakers.length > 0 && !!songUrl && speakers.every((s) => s.ready && s.songUrl === songUrl);
 
   function enqueue(id: string) {
@@ -203,12 +196,17 @@ function Center() {
     return c ? c.getSyncTime(performance.now() / 1000) * 1000 : Date.now();
   }
   async function play() {
-    // Synka alltid precis innan musiken startar, så ingen behöver komma ihåg det.
-    if (earRef.current) await syncAll(true);
+    // Ingen automatisk ultraljudsmätning: i ett rum fullt av folk blev den fel oftare än rätt.
+    // Grundsynken (serverklocka + telefonens egen ljudfördröjning) behöver ingen mätning.
     send("delays", { map: delaysRef.current });
     if (source === "stream") { liveStreamRef.current = true; send("stream_on", {}); setPlaying(true); return; }
     send("play", { songUrl, startAtHost: hostNow() + 3000 });
     setTimeout(() => setPlaying(true), 3000);
+  }
+  function toggleFx(key: "light" | "spin") {
+    const next = { ...fxRef.current, [key]: !fxRef.current[key] };
+    setFx(next);
+    send("fx", next);
   }
   function stop() {
     liveStreamRef.current = false;
@@ -291,16 +289,14 @@ function Center() {
       wide
       footer={
         <>
-          {!earOn ? (
-            <Btn kind="signal" onClick={() => void startEar()}>Starta mikrofonen</Btn>
-          ) : (
-            <div className="c-row">
-              <Btn kind="ghost" onClick={() => void scan()} disabled={syncing}>Skanna rummet</Btn>
-              <Btn kind="signal" onClick={() => void syncAll()} disabled={!speakers.length || syncing}>
-                {syncing ? "Synkar …" : "Synka igen"}
-              </Btn>
-            </div>
-          )}
+          <div className="c-row">
+            <button className="c-toggle" aria-pressed={fx.light} onClick={() => toggleFx("light")}>
+              <span className="c-toggle-dot" aria-hidden="true" />Ljusshow
+            </button>
+            <button className="c-toggle" aria-pressed={fx.spin} onClick={() => toggleFx("spin")}>
+              <span className="c-toggle-dot" aria-hidden="true" />Snurra ljudet
+            </button>
+          </div>
           {playing
             ? <Btn kind="danger" onClick={stop}>Stoppa</Btn>
             : <Btn onClick={() => void play()} disabled={!canPlay}>Spela</Btn>}
@@ -312,6 +308,7 @@ function Center() {
           dots={speakers.map((s) => ({ id: s.phoneId, label: numbers.get(s.phoneId), ok: distances[s.phoneId] !== undefined || !!delays[s.phoneId] }))}
           playing={playing}
           ping={pinging}
+          getSpin={fx.spin && playing ? () => spinPhase(clockRef.current?.get() ?? null) : undefined}
           label={`${speakers.length} högtalare runt mitten`}
         >
           {playing || !speakerUrl ? (
@@ -361,6 +358,23 @@ function Center() {
               onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); }} />
           </label>
         )}
+
+        <details className="c-tune">
+          <summary>Finsynk med ultraljud (frivilligt, i ett tyst rum)</summary>
+          <div style={{ display: "grid", gap: 10, paddingTop: 12 }}>
+            <p className="c-small">Synken fungerar utan detta. Ultraljudet kan finjustera när rummet är tyst.</p>
+            {!earOn ? (
+              <Btn kind="signal" onClick={() => void startEar()}>Starta mikrofonen</Btn>
+            ) : (
+              <div className="c-row">
+                <Btn kind="ghost" onClick={() => void scan()} disabled={syncing}>Skanna rummet</Btn>
+                <Btn kind="signal" onClick={() => void syncAll()} disabled={!speakers.length || syncing}>
+                  {syncing ? "Synkar …" : "Finsynka"}
+                </Btn>
+              </div>
+            )}
+          </div>
+        </details>
 
         {speakers.length > 0 && (
           <section aria-label="Högtalare" style={{ display: "grid", gap: 12 }}>

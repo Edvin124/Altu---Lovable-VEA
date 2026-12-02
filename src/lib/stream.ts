@@ -5,14 +5,22 @@
 //
 // Varför Supabase-kanalen och inte WebRTC: skol- och konferens-wifi blockerar ofta trafik mellan
 // enheter (client isolation). Kanalen går via internet och fungerar ändå. 24 kHz mono 16 bit räcker
-// för musik i en telefonhögtalare och blir ca 2,5 meddelanden per sekund.
+// för musik i en telefonhögtalare.
+//
+// Varför 2 s-bitar och 8 bitar per sampel: Supabase räknar varje utskick EN gång PER MOTTAGARE,
+// och gratisnivån tål 100 meddelanden/s. Med 0,4 s-bitar (2,5/s) tog det slut vid ca 40 telefoner.
+// 2 s-bitar = 0,5/s per telefon, alltså ca 200 telefoner, vilket också är taket för anslutningar.
+// mu-law (samma kodning som telefoni) halverar storleken: 2 s = 48 KB, 64 KB som text, under 256 KB.
 
 import { ctxToPerf, perfToCtx, type SyncClientT } from "@/lib/clock";
 
 export const STREAM_RATE = 24000;
-export const CHUNK_SAMPLES = 9600; // 400 ms
-/** Fast buffert mellan inspelning och uppspelning. Täcker nätets fördröjning och dess variation. */
-export const STREAM_LATENCY_S = 1.2;
+export const CHUNK_SAMPLES = 48000; // 2 s
+/**
+ * Fast buffert mellan inspelning och uppspelning. En bit skickas först när den är full (2 s),
+ * sedan nätet. 3,2 s ger ca 1 s marginal för nätets variation.
+ */
+export const STREAM_LATENCY_S = 3.2;
 /** Avvikelse innan uppspelningen hoppar till rätt plats (annars spelas bitarna kant i kant). */
 const RESYNC_S = 0.01;
 
@@ -30,16 +38,25 @@ function fromBase64(b64: string) {
   for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
   return out;
 }
+// mu-law: logaritmisk 8-bitarskodning. Tysta partier får fin upplösning, starka grov,
+// precis som örat. Felet är ca 1-2 % av nivån, och i en telefonhögtalare hörs det inte.
+const MU = 255;
 export function encode(f: Float32Array) {
-  const i16 = new Int16Array(f.length);
-  for (let i = 0; i < f.length; i++) i16[i] = Math.max(-1, Math.min(1, f[i]!)) * 32767;
-  return toBase64(new Uint8Array(i16.buffer));
+  const out = new Uint8Array(f.length);
+  for (let i = 0; i < f.length; i++) {
+    const x = Math.max(-1, Math.min(1, f[i]!));
+    const y = Math.sign(x) * Math.log1p(MU * Math.abs(x)) / Math.log1p(MU);
+    out[i] = Math.round((y + 1) * 127.5);
+  }
+  return toBase64(out);
 }
 export function decode(b64: string) {
   const bytes = fromBase64(b64);
-  const i16 = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2);
-  const f = new Float32Array(i16.length);
-  for (let i = 0; i < i16.length; i++) f[i] = i16[i]! / 32768;
+  const f = new Float32Array(bytes.length);
+  for (let i = 0; i < bytes.length; i++) {
+    const y = bytes[i]! / 127.5 - 1;
+    f[i] = Math.sign(y) * (Math.pow(1 + MU, Math.abs(y)) - 1) / MU;
+  }
   return f;
 }
 

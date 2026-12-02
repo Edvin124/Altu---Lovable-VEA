@@ -74,19 +74,27 @@ export function createClock(_ch: Channel, _phoneId: string, onPrecisionMs?: (ms:
 }
 
 /** performance.now()-millisekunder -> AudioContext-sekunder, via ljudkortets egen tidsstämpel. */
+// Synk utan ljud: getOutputTimestamp säger vilket sampel som hörs UR HÖGTALAREN vid en viss tid,
+// så telefonens egen ljudfördröjning räknas bort automatiskt. Saknas den (äldre webbläsare)
+// räknar vi bort outputLatency själva. Så hamnar telefoner med olika ljudfördröjning ändå i takt.
+function outLatency(ctx: AudioContext) {
+  const c = ctx as AudioContext & { outputLatency?: number };
+  return c.outputLatency || c.baseLatency || 0;
+}
+
 export function perfToCtx(ctx: AudioContext, perfMs: number) {
-  const ts = ctx.getOutputTimestamp();
+  const ts = ctx.getOutputTimestamp?.() ?? {};
   if (ts.contextTime === undefined || ts.performanceTime === undefined || ts.performanceTime === 0) {
-    return ctx.currentTime + (perfMs - performance.now()) / 1000;
+    return ctx.currentTime + (perfMs - performance.now()) / 1000 - outLatency(ctx);
   }
   return ts.contextTime + (perfMs - ts.performanceTime) / 1000;
 }
 
 /** AudioContext-sekunder -> performance.now()-millisekunder. */
 export function ctxToPerf(ctx: AudioContext, ctxSec: number) {
-  const ts = ctx.getOutputTimestamp();
+  const ts = ctx.getOutputTimestamp?.() ?? {};
   if (ts.contextTime === undefined || ts.performanceTime === undefined || ts.performanceTime === 0) {
-    return performance.now() - (ctx.currentTime - ctxSec) * 1000;
+    return performance.now() - (ctx.currentTime - ctxSec - outLatency(ctx)) * 1000;
   }
   return ts.performanceTime + (ctxSec - ts.contextTime) * 1000;
 }

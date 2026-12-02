@@ -261,3 +261,18 @@ body { background:
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; }
   .c-logo-arc { stroke-dashoffset: 0 !important; } }
+
+/* Ljusshow: hela skärmen blir en lampa. Opaciteten styrs per bildruta från JS. */
+.c-light { position: fixed; inset: 0; z-index: 40; pointer-events: none; opacity: 0; background: var(--mint); }
+
+/* Effektknappar hos mitten */
+.c-toggle { min-height: 48px; border-radius: 999px; border: 1.5px solid var(--input); color: var(--muted-foreground);
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; font: 600 14px/1 var(--font-display);
+  white-space: nowrap; padding: 0 12px; transition: background 180ms, color 180ms, border-color 180ms; }
+.c-toggle-dot { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid currentColor; }
+.c-toggle[aria-pressed="true"] { color: var(--olive); background: var(--mint); border-color: var(--mint); }
+.c-toggle[aria-pressed="true"] .c-toggle-dot { background: var(--olive); border-color: var(--olive); }
+
+/* Huvudknapparna ligger alltid kvar i nederkant, även när sidan är lång (mitten-telefonen). */
+.c-foot { position: sticky; bottom: 0; z-index: 30; margin: 0 -20px; padding: 18px 20px max(4px, env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--olive) 72%, rgba(43, 40, 23, 0)); }
