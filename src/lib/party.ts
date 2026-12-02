@@ -10,6 +10,8 @@ export type PresenceMeta = {
   progress?: number;
   songUrl?: string;
   syncMs?: number;
+  /** Festnamnet högtalaren valt, t.ex. "DJ Tofflan". */
+  name?: string;
 };
 
 export function getPhoneId(): string {

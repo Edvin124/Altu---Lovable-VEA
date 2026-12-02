@@ -276,3 +276,10 @@ body { background:
 /* Huvudknapparna ligger alltid kvar i nederkant, även när sidan är lång (mitten-telefonen). */
 .c-foot { position: sticky; bottom: 0; z-index: 30; margin: 0 -20px; padding: 18px 20px max(4px, env(safe-area-inset-bottom));
   background: linear-gradient(to top, var(--olive) 72%, rgba(43, 40, 23, 0)); }
+
+/* Festnamnet på högtalarens startskärm */
+.c-name { display: grid; grid-template-columns: 1fr 56px; gap: 8px; }
+.c-name-input { font: 600 18px/1 var(--font-display); letter-spacing: 0; padding: 0 20px; }
+.c-dice { min-height: 56px; border-radius: 999px; border: 1.5px solid var(--input); color: var(--mint); display: grid; place-items: center;
+  transition: transform 300ms cubic-bezier(.3,1.6,.5,1); }
+.c-dice:active { transform: rotate(90deg) scale(.92); }

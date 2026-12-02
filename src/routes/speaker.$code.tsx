@@ -8,6 +8,7 @@ import { createClock, perfToCtx, type Clock } from "@/lib/clock";
 import { StreamPlayer, type Chunk } from "@/lib/stream";
 import { Btn, Stage, Status } from "@/components/conductor/stage";
 import { SoundField } from "@/components/conductor/field";
+import { cleanName, NAME_MAX, randomName, saveName, savedName } from "@/lib/names";
 import { LIGHT_PERIOD_S, lightPhase, nearness, ringPos, spinGain, spinPhase } from "@/lib/fx";
 
 /** Ljusshowens färger, i paletten. Byts varannat varv, samtidigt på alla telefoner. */
@@ -40,6 +41,9 @@ type Playback = {
 function Speaker() {
   const { code } = Route.useParams();
   const [started, setStarted] = useState(false);
+  // Festnamnet: förifyllt med ett slumpat roligt namn (eller det man valde förra gången).
+  const [name, setName] = useState("");
+  useEffect(() => { setName(savedName() || randomName()); }, []);
   const [number, setNumber] = useState<number | null>(null);
   const [status, setStatus] = useState("Ansluter");
   const [syncMs, setSyncMs] = useState<number | null>(null);
@@ -70,7 +74,12 @@ function Speaker() {
   const numberRef = useRef<number | null>(null);
   const totalRef = useRef(1);
 
+  const nameRef = useRef("");
   async function become() {
+    const final = cleanName(name);
+    setName(final);
+    saveName(final);
+    nameRef.current = final;
     // Högtalaren använder ALDRIG mikrofonen. På iPhone växlar en öppen mikrofon ljudet till
     // samtalsläge (hörluren, sämre kvalitet). "playback" = musikläge, full högtalare,
     // och det spelar även när ljudlöst-knappen är på.
@@ -156,7 +165,7 @@ function Speaker() {
     const out = outRef.current!;
     const phoneId = getPhoneId();
     const ch = openParty(code, phoneId);
-    let meta: PresenceMeta = { phoneId, role: "speaker", joinedAt: Date.now(), ready: false, progress: 0 };
+    let meta: PresenceMeta = { phoneId, role: "speaker", joinedAt: Date.now(), ready: false, progress: 0, name: nameRef.current };
     const clock = createClock(ch, phoneId, setSyncMs);
     clockRef.current = clock;
     clock.attach();
@@ -296,7 +305,28 @@ function Speaker() {
   if (!started) {
     return (
       <Stage code={code} role="Högtalare"
-        footer={<Btn onClick={() => void become()}>Bli högtalare</Btn>}>
+        footer={
+          <>
+            <div className="c-name">
+              <input
+                className="c-input c-name-input"
+                value={name}
+                maxLength={NAME_MAX}
+                aria-label="Ditt festnamn"
+                autoComplete="off"
+                onChange={(e) => setName(e.target.value)}
+              />
+              <button type="button" className="c-dice" aria-label="Slumpa ett nytt namn" onClick={() => setName(randomName())}>
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                  <rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" strokeWidth="2" />
+                  <circle cx="8.5" cy="8.5" r="1.6" fill="currentColor" /><circle cx="15.5" cy="15.5" r="1.6" fill="currentColor" />
+                  <circle cx="12" cy="12" r="1.6" fill="currentColor" />
+                </svg>
+              </button>
+            </div>
+            <Btn onClick={() => void become()}>Bli högtalare</Btn>
+          </>
+        }>
         <SoundField dots={DEMO_DOTS} highlight="me" label="Din telefon blir en punkt i ljudfältet">
           <span className="c-big" style={{ fontSize: 48 }}>?</span>
         </SoundField>
@@ -342,6 +372,7 @@ function Speaker() {
         <span className="c-big" aria-hidden="true">{number ?? "–"}</span>
       </SoundField>
       <div ref={lightRef} className="c-light" aria-hidden="true" />
+      <p className="c-h2 c-center" style={{ textAlign: "center" }}>{name}</p>
       <Status tone={measuring ? "busy" : playingNow ? "live" : "idle"}>
         {measuring ? "Synkar med mitten" : playingNow ? "Spelar" : status}
       </Status>
