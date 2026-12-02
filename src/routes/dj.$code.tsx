@@ -4,7 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { getPhoneId, openParty, presenceList, type PresenceMeta } from "@/lib/party";
 import { createClock, type Clock } from "@/lib/clock";
 import { startSender, type Sender } from "@/lib/stream";
-import { Btn, Note, Rings, Stage } from "@/components/conductor/stage";
+import { Btn, Note, Stage, Status } from "@/components/conductor/stage";
+import { SoundField } from "@/components/conductor/field";
 
 export const Route = createFileRoute("/dj/$code")({
   head: ({ params }) => ({
@@ -27,7 +28,6 @@ function Dj() {
   const [speakers, setSpeakers] = useState(0);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
-  const [level, setLevel] = useState(0);
   const chRef = useRef<ReturnType<typeof openParty> | null>(null);
   const clockRef = useRef<Clock | null>(null);
   const senderRef = useRef<Sender | null>(null);
@@ -57,11 +57,6 @@ function Dj() {
     };
   }, [code]);
 
-  useEffect(() => {
-    if (!sending) return;
-    const t = setInterval(() => setLevel((l) => l * 0.5 + Math.min(1, (senderRef.current?.level() ?? 0) * 4) * 0.5), 80);
-    return () => clearInterval(t);
-  }, [sending]);
 
   async function start() {
     setError("");
@@ -88,7 +83,7 @@ function Dj() {
   }
 
   return (
-    <Stage code={code} role="Ljudkälla"
+    <Stage code={code} role="Ljudkälla" wide
       footer={
         <>
           {sending
@@ -99,17 +94,26 @@ function Dj() {
           {supported && !center && <Note>Väntar på att mitten-telefonen öppnar festen med koden {code}.</Note>}
         </>
       }>
-      <Rings tone={sending ? "amber" : "quiet"} live={sending} level={level}>
-        <span style={{ fontSize: 22, fontWeight: 800 }}>{sending ? "Sänder" : "Tyst"}</span>
-        <span className="c-small">{speakers} högtalare</span>
-      </Rings>
-      <h1 className="c-h1">Spela vad som helst.</h1>
-      <ol className="c-steps">
-        <li>Öppna Spotify, YouTube eller annat i en annan flik och starta musiken.</li>
-        <li>Tryck Välj flik att sända, välj den fliken och kryssa i Dela även flikljud.</li>
-        <li>Tryck Spela på mitten-telefonen. Datorn blir tyst och ljudet kommer från telefonerna.</li>
-      </ol>
-      <p className="c-small">Klocka {synced === null ? "synkas …" : `synkad ±${synced.toFixed(1)} ms`}</p>
+      <SoundField
+        dots={Array.from({ length: speakers }, (_, k) => ({ id: `s${k}`, label: k + 1, ok: true }))}
+        playing={sending}
+        getLevel={() => Math.min(1, (senderRef.current?.level() ?? 0) * 4)}
+        label={`${speakers} högtalare tar emot från datorn`}
+      >
+        <div className="c-core-label">
+          <span className="c-h2">{sending ? "Sänder" : "Tyst"}</span>
+          <span className="c-small">{speakers} högtalare</span>
+        </div>
+      </SoundField>
+      <div style={{ display: "grid", gap: 20 }}>
+        <h1 className="c-h1">Spela vad som helst.</h1>
+        <ol className="c-steps">
+          <li>Öppna Spotify, YouTube eller annat i en annan flik och starta musiken.</li>
+          <li>Tryck Välj flik att sända, välj den fliken och kryssa i Dela även flikljud.</li>
+          <li>Tryck Spela på mitten-telefonen. Datorn blir tyst och ljudet kommer från telefonerna.</li>
+        </ol>
+        <Status tone={synced === null ? "busy" : "idle"}>Klocka {synced === null ? "synkas …" : `synkad ±${synced.toFixed(1)} ms`}</Status>
+      </div>
     </Stage>
   );
 }

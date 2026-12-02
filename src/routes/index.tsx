@@ -1,7 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { makeCode } from "@/lib/party";
-import { Btn, Mark, Note, Rings, Stage } from "@/components/conductor/stage";
+import { Btn, Logo, Note, Stage } from "@/components/conductor/stage";
+import { SoundField } from "@/components/conductor/field";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -17,6 +18,9 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
+// Sex låtsashögtalare så att startsidan visar vad appen gör innan någon tryckt på något.
+const DEMO = Array.from({ length: 6 }, (_, i) => ({ id: `demo${i}`, ok: true }));
+
 function Index() {
   const navigate = useNavigate();
   const [code, setCode] = useState("");
@@ -24,6 +28,7 @@ function Index() {
   const install = useInstall();
   return (
     <Stage
+      wide
       footer={
         <>
           <Btn onClick={() => navigate({ to: "/center/$code", params: { code: makeCode() } })}>Starta en fest</Btn>
@@ -33,7 +38,6 @@ function Index() {
           >
             <input
               className="c-input"
-              style={{ minHeight: 56, fontSize: 22 }}
               value={code}
               maxLength={4}
               placeholder="KOD"
@@ -46,18 +50,22 @@ function Index() {
           </form>
           {install.kind === "prompt" && <Btn kind="ghost" onClick={install.run}>Installera appen</Btn>}
           {install.kind === "ios" && (
-            <Note>Lägg Conductor på hemskärmen: tryck på Dela-knappen i Safari och välj Lägg till på hemskärmen.</Note>
+            <Note>Lägg Conductor på hemskärmen: tryck på Dela i Safari och välj Lägg till på hemskärmen.</Note>
           )}
         </>
       }
     >
-      <Rings tone="amber">
-        <Mark size={64} />
-      </Rings>
-      <h1 className="c-h1">Varje telefon i rummet blir en högtalare.</h1>
-      <p className="c-lead">
-        En telefon i mitten lyssnar. Ultraljud mäter var alla andra står, och ljudet når dig samtidigt från alla håll.
-      </p>
+      <div className="c-intro">
+        <SoundField dots={DEMO} playing label="Sex telefoner runt en mittentelefon, vågorna möts i mitten">
+          <Logo size={72} animate />
+        </SoundField>
+      </div>
+      <div className="c-intro" style={{ display: "grid", gap: 16 }}>
+        <h1 className="c-h1">Varje telefon i rummet blir en högtalare.</h1>
+        <p className="c-lead">
+          En telefon i mitten lyssnar. Ultraljud som ingen hör synkar de andra, så ljudet når dig samtidigt från alla håll.
+        </p>
+      </div>
     </Stage>
   );
 }

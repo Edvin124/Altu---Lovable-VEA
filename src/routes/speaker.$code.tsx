@@ -6,7 +6,8 @@ import { chirpAt, type Voice } from "@/lib/ranging";
 import { createChirp } from "@/engine";
 import { createClock, perfToCtx, type Clock } from "@/lib/clock";
 import { StreamPlayer, type Chunk } from "@/lib/stream";
-import { Btn, Rings, Stage } from "@/components/conductor/stage";
+import { Btn, Stage, Status } from "@/components/conductor/stage";
+import { SoundField } from "@/components/conductor/field";
 
 export const Route = createFileRoute("/speaker/$code")({
   head: ({ params }) => ({
@@ -43,7 +44,9 @@ function Speaker() {
   const [targetM, setTargetM] = useState(2);
   const [total, setTotal] = useState(1);
   const [measuring, setMeasuring] = useState(false);
-  const [level, setLevel] = useState(0);
+  // Ljudnivån läses av ljudfältet varje bildruta. En ref i stället för state: annars renderas
+  // hela sidan om 60 gånger per sekund.
+  const levelRef = useRef(0);
   const [live, setLive] = useState(false);
 
   const ctxRef = useRef<AudioContext | null>(null);
@@ -100,7 +103,7 @@ function Speaker() {
         an.getByteTimeDomainData(data);
         let sum = 0;
         for (let i = 0; i < data.length; i++) { const v = (data[i]! - 128) / 128; sum += v * v; }
-        setLevel((l) => l * 0.6 + Math.min(1, Math.sqrt(sum / data.length) * 4) * 0.4);
+        levelRef.current = levelRef.current * 0.6 + Math.min(1, Math.sqrt(sum / data.length) * 4) * 0.4;
       }
       setLive(!!playRef.current || performance.now() - lastChunkRef.current < 1500);
       raf = requestAnimationFrame(loop);
@@ -253,43 +256,57 @@ function Speaker() {
     return (
       <Stage code={code} role="Högtalare"
         footer={<Btn onClick={() => void become()}>Bli högtalare</Btn>}>
-        <Rings tone="quiet"><span className="c-big" style={{ fontSize: 56 }}>?</span></Rings>
+        <SoundField dots={DEMO_DOTS} highlight="me" label="Din telefon blir en punkt i ljudfältet">
+          <span className="c-big" style={{ fontSize: 48 }}>?</span>
+        </SoundField>
         <h1 className="c-h1">Din telefon blir en del av ljudet.</h1>
         <ol className="c-steps">
           <li>Skruva upp volymen till max.</li>
           <li>Stäng av ljudlöst-läget om du kan. Telefonen spelar ändå, men högre.</li>
-          <li>Lägg telefonen där du blir tillsagd, skärmen uppåt.</li>
+          <li>Lägg telefonen där skärmen säger, med skärmen uppåt.</li>
         </ol>
       </Stage>
     );
   }
 
   const playingNow = live;
+  // Rita alla högtalare runt mitten, med den här telefonen markerad på sin plats.
+  const n = Math.max(total, number ?? 1);
+  const dots = Array.from({ length: n }, (_, i) => ({ id: i + 1 === number ? "me" : `p${i + 1}`, label: i + 1, ok: true }));
   return (
     <Stage code={code} role="Högtalare"
       footer={
         <>
-          <p className="c-lead" style={{ textAlign: "center", margin: "0 auto" }}>
-            Lägg telefonen ca <b className="c-signal">{targetM.toFixed(1)} m</b> från mitten, vid{" "}
-            <b className="c-signal">kl {clockHour(number ?? 1, total)}</b>. Exakt plats spelar ingen roll, synken mäts automatiskt.
+          <p className="c-lead c-center" style={{ textAlign: "center" }}>
+            Lägg telefonen ca <b className="c-mint">{targetM.toFixed(1)} m</b> från mitten, vid{" "}
+            <b className="c-mint">kl {clockHour(number ?? 1, total)}</b>. Exakt plats spelar ingen roll, synken mäts automatiskt.
           </p>
           <p className="c-small" style={{ textAlign: "center" }}>
-            Synk ±{syncMs === null ? "–" : syncMs.toFixed(1)} ms · fördröjning {delay > 0 ? "+" : ""}{delay} ms
-            {distance !== null && <> · <span className="c-signal">{distance.toFixed(2)} m</span> från mitten</>}
+            Klocka ±{syncMs === null ? "–" : syncMs.toFixed(1)} ms · fördröjning {delay > 0 ? "+" : ""}{delay} ms
+            {distance !== null && <> · {distance.toFixed(2)} m från mitten</>}
           </p>
         </>
       }>
-      <Rings tone={measuring ? "signal" : playingNow ? "amber" : "quiet"} live={playingNow || measuring} level={measuring ? 0.5 : level}>
-        <span className="c-big" aria-label={`Högtalare ${number ?? ""}`}>{number ?? "–"}</span>
-      </Rings>
-      <div style={{ textAlign: "center" }}>
-        <p style={{ fontSize: 22, fontWeight: 700 }}>{measuring ? "Mäter avståndet" : playingNow ? "Spelar" : status}</p>
-      </div>
+      <SoundField
+        dots={dots}
+        highlight="me"
+        playing={playingNow}
+        ping={measuring ? "me" : null}
+        getLevel={() => levelRef.current}
+        label={`Högtalare ${number ?? ""} av ${n}`}
+      >
+        <span className="c-big" aria-hidden="true">{number ?? "–"}</span>
+      </SoundField>
+      <Status tone={measuring ? "busy" : playingNow ? "live" : "idle"}>
+        {measuring ? "Synkar med mitten" : playingNow ? "Spelar" : status}
+      </Status>
     </Stage>
   );
 }
 
 /** Sprid högtalarna jämnt runt mitten: högtalare n av N får en klockposition (12 = rakt fram). */
+const DEMO_DOTS = Array.from({ length: 6 }, (_, i) => ({ id: i === 2 ? "me" : `d${i}`, ok: true }));
+
 function clockHour(n: number, total: number) {
   const h = Math.round(((n - 1) * 12) / total) % 12;
   return h === 0 ? 12 : h;

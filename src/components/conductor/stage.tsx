@@ -1,22 +1,42 @@
 import { Link } from "@tanstack/react-router";
-import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
+import type { ButtonHTMLAttributes, ReactNode } from "react";
 
-/** Ordmärket: tre ringar runt en punkt, samma form som bubblan. */
-export function Mark({ size = 22 }: { size?: number }) {
+/**
+ * Märket: en punkt (mitten-telefonen) och tre bågar som öppnar sig åt höger, som en ljudvåg
+ * och som ett C. Öppningen pekar dit ljudet går.
+ * `animate`: bågarna ritas upp en i taget och pulserar sedan i tur och ordning, som om märket spelar.
+ */
+export function Logo({ size = 28, animate = false }: { size?: number; animate?: boolean }) {
+  // Bågar med en öppning på 80° mot höger. Varje båge ritas som en path så att den kan ritas upp.
+  const arc = (r: number) => {
+    const gap = (40 * Math.PI) / 180;
+    const x1 = 24 + r * Math.cos(gap), y1 = 24 - r * Math.sin(gap);
+    const x2 = 24 + r * Math.cos(gap), y2 = 24 + r * Math.sin(gap);
+    return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 1 0 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+  };
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="c-mark">
-      <circle cx="12" cy="12" r="2.4" fill="currentColor" />
-      <circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.6" opacity=".7" />
-      <circle cx="12" cy="12" r="10.6" fill="none" stroke="currentColor" strokeWidth="1.2" opacity=".35" />
+    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" className={`c-logo ${animate ? "is-anim" : ""}`}>
+      <circle cx="24" cy="24" r="4.2" fill="currentColor" className="c-logo-core" />
+      <path d={arc(10.5)} pathLength={1} className="c-logo-arc a1" strokeWidth="3.6" />
+      <path d={arc(16.5)} pathLength={1} className="c-logo-arc a2" strokeWidth="3" />
+      <path d={arc(22)} pathLength={1} className="c-logo-arc a3" strokeWidth="2.4" />
     </svg>
   );
 }
 
-export function Stage({ code, role, children, footer }: { code?: string; role?: string; children: ReactNode; footer?: ReactNode }) {
+/** Kvar för äldre anrop: samma som Logo. */
+export const Mark = Logo;
+
+export function Stage({ code, role, children, footer, wide = false }: {
+  code?: string; role?: string; children: ReactNode; footer?: ReactNode; wide?: boolean;
+}) {
   return (
-    <main className="c-stage">
+    <main className={`c-stage ${wide ? "is-wide" : ""}`}>
       <header className="c-top">
-        <Link to="/" className="c-brand"><Mark /> Conductor</Link>
+        <Link to="/" className="c-brand" aria-label="Conductor, till startsidan">
+          <Logo size={26} />
+          <span>conductor</span>
+        </Link>
         {code && (
           <span className="c-room">
             {role && <span className="c-room-role">{role}</span>}
@@ -30,28 +50,20 @@ export function Stage({ code, role, children, footer }: { code?: string; role?: 
   );
 }
 
-/**
- * Bubblan. Koncentriska ringar som andas med ljudnivån (`level` 0..1).
- * `tone`: amber när det handlar om musik, signal (cyan) när det handlar om mätning.
- */
-export function Rings({ level = 0, tone = "amber", live = false, children, size = "min(82vw, 380px)" }: {
-  level?: number; tone?: "amber" | "signal" | "quiet"; live?: boolean; children?: ReactNode; size?: string;
-}) {
-  const style = { "--lvl": Math.min(1, level).toFixed(3), "--size": size } as CSSProperties;
-  return (
-    <div className={`c-rings c-rings-${tone} ${live ? "is-live" : ""}`} style={style}>
-      <span className="c-ring r3" />
-      <span className="c-ring r2" />
-      <span className="c-ring r1" />
-      <div className="c-rings-core">{children}</div>
-    </div>
-  );
-}
-
 export function Btn({ kind = "primary", className = "", ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { kind?: "primary" | "ghost" | "signal" | "danger" }) {
   return <button {...rest} className={`c-btn c-btn-${kind} ${className}`} />;
 }
 
 export function Note({ children, tone }: { children: ReactNode; tone?: "warn" | "ok" }) {
   return <p className={`c-note ${tone ? `c-note-${tone}` : ""}`} role={tone === "warn" ? "alert" : undefined}>{children}</p>;
+}
+
+/** En rad status: liten färgad punkt + text. Punkten pulserar när något pågår. */
+export function Status({ children, tone = "idle" }: { children: ReactNode; tone?: "idle" | "live" | "busy" | "warn" }) {
+  return (
+    <p className={`c-status c-status-${tone}`} aria-live="polite">
+      <span className="c-status-dot" aria-hidden="true" />
+      {children}
+    </p>
+  );
 }
