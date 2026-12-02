@@ -1,10 +1,11 @@
+import { Mark } from '@/components/conductor/stage';
 import { Link } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
 import { ArrowUpRight, Radio } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { validateCode } from './logic';
-export function Brand() { return <span className="brand"><span className="brand-mark" aria-hidden="true"><i/><i/><i/></span>Conductor<span className="text-muted-foreground font-mono text-xs">/ HITTA</span></span>; }
+export function Brand() { return <span className="brand"><Mark/>Conductor</span>; }
 export function RoomShell({ code, view, children }: { code: string; view: 'place' | 'bubble'; children: ReactNode }) {
   return <main className="app-shell"><header className="app-header"><Brand/><Button variant="ghost" asChild><Link to={view === 'place' ? '/bubble' : '/place'} search={code ? { code } : {}}><span className="mono-label">{view === 'place' ? 'Bubbelvy' : 'Hitta platsen'}</span><ArrowUpRight/></Link></Button></header>{children}</main>;
 }

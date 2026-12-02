@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 
-export type Role = "center" | "speaker";
+export type Role = "center" | "speaker" | "dj";
 
 export type PresenceMeta = {
   phoneId: string;

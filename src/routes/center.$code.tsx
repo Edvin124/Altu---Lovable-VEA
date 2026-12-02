@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
+import { Btn, Note, Rings, Stage } from "@/components/conductor/stage";
 import { supabase } from "@/integrations/supabase/client";
 import { getPhoneId, openParty, presenceList, speakerNumbers, type PresenceMeta } from "@/lib/party";
 import { openMic } from "@/engine";
@@ -34,6 +35,8 @@ function Center() {
   const [playing, setPlaying] = useState(false);
   const [beat, setBeat] = useState(0);
   const [status, setStatus] = useState("");
+  const [source, setSource] = useState<"stream" | "file">("stream");
+  const [copied, setCopied] = useState(false);
   const [earOn, setEarOn] = useState(false);
   const [distances, setDistances] = useState<Record<string, number>>({});
   const earRef = useRef<Ear | null>(null);
@@ -45,6 +48,7 @@ function Center() {
   const chRef = useRef<Channel | null>(null);
   const metaRef = useRef<PresenceMeta | null>(null);
   const delaysRef = useRef(delays);
+  const liveStreamRef = useRef(false);
   delaysRef.current = delays;
 
   useEffect(() => {
@@ -62,6 +66,8 @@ function Center() {
     ch.on("presence", { event: "sync" }, () => setPeers(presenceList(ch.presenceState<PresenceMeta>())));
     ch.on("broadcast", { event: "join" }, () => {
       ch.send({ type: "broadcast", event: "delays", payload: { map: delaysRef.current } });
+      // Den som går med mitt i en låt ska också höras.
+      if (liveStreamRef.current) ch.send({ type: "broadcast", event: "stream_on", payload: {} });
     });
     ch.on("broadcast", { event: "ping" }, ({ payload }) => {
       if (!pingCb) return;
@@ -189,10 +195,12 @@ function Center() {
   }
   function play() {
     send("delays", { map: delays });
+    if (source === "stream") { liveStreamRef.current = true; send("stream_on", {}); setPlaying(true); return; }
     send("play", { songUrl, startAtHost: hostNow() + 3000 });
     setTimeout(() => setPlaying(true), 3000);
   }
   function stop() {
+    liveStreamRef.current = false;
     send("stop", {});
     setPlaying(false);
   }
@@ -219,83 +227,86 @@ function Center() {
   }
 
   const speakerUrl = origin ? `${origin}/speaker/${code}` : "";
+  const djUrl = origin ? `${origin}/dj/${code}` : "";
+  const dj = peers.find((p) => p.role === "dj");
+  const placed = speakers.filter((s) => distances[s.phoneId] !== undefined).length;
+  const canPlay = source === "stream" ? !!dj && speakers.length > 0 : allReady;
 
   return (
-    <main className="min-h-screen bg-background px-5 py-6 text-foreground">
-      <header className="flex items-baseline justify-between">
-        <h1 className="font-display text-xl font-bold">Mitten</h1>
-        <span className="font-mono text-4xl font-semibold tracking-[0.2em] text-primary">{code}</span>
-      </header>
+    <Stage
+      code={code}
+      role="Mitten"
+      footer={
+        <>
+          {!earOn ? (
+            <Btn kind="signal" onClick={() => void startEar()}>Starta mikrofonen</Btn>
+          ) : (
+            <Btn kind="signal" onClick={() => void calibrate()} disabled={!speakers.length}>
+              Mät alla högtalare {placed ? `(${placed}/${speakers.length})` : ""}
+            </Btn>
+          )}
+          <div className="c-row">
+            <Btn onClick={play} disabled={!canPlay || playing}>Spela</Btn>
+            <Btn kind="danger" onClick={stop} disabled={!playing}>Stoppa</Btn>
+          </div>
+          {status && <Note>{status}</Note>}
+        </>
+      }
+    >
+      <Rings tone={playing ? "amber" : "quiet"} live={playing} level={playing ? (beat % 2 ? 0.6 : 0.15) : 0}>
+        {speakerUrl && (
+          <div className="c-qr" aria-label="QR-kod för att bli högtalare">
+            <QRCodeSVG value={speakerUrl} bgColor="#F4EEE6" fgColor="#110D18" marginSize={0} />
+          </div>
+        )}
+      </Rings>
+      <p className="c-small c-center" style={{ textAlign: "center" }}>
+        Skanna för att bli högtalare. Lägg den här telefonen där ni ska dansa.
+      </p>
 
-      <section className="relative mx-auto mt-8 aspect-square w-full max-w-md">
-        <div
-          key={playing ? beat : "idle"}
-          className={
-            "absolute inset-[18%] rounded-full border border-primary " +
-            (playing ? "bg-primary/15 transition-transform duration-200" : "animate-breathe bg-primary/5")
-          }
-          style={playing ? { animation: "breathe 0.5s ease-out 1" } : undefined}
-        />
-        <div className="absolute inset-[30%] flex items-center justify-center">
-          {speakerUrl && <QRCodeSVG value={speakerUrl} bgColor="#F2F2F2" fgColor="#07070A" marginSize={2} className="h-full w-full" />}
-        </div>
-        {speakers.map((s, i) => {
-          const a = (i / Math.max(speakers.length, 1)) * Math.PI * 2 - Math.PI / 2;
-          const ready = s.ready && s.songUrl === songUrl && !!songUrl;
+      <div className="c-seg" role="group" aria-label="Ljudkälla">
+        <button aria-pressed={source === "stream"} onClick={() => setSource("stream")}>Från en dator</button>
+        <button aria-pressed={source === "file"} onClick={() => setSource("file")}>Ladda upp fil</button>
+      </div>
+
+      {source === "stream" ? (
+        dj ? (
+          <Note tone="ok">Datorn sänder. Spotify, YouTube eller vad som helst som spelas i fliken hörs i alla högtalare.</Note>
+        ) : (
+          <div className="c-field" onClick={() => { void navigator.clipboard?.writeText(djUrl); setCopied(true); }}>
+            <span>
+              Öppna <strong>{djUrl.replace(/^https?:\/\//, "")}</strong> i Chrome på en dator och dela fliken där musiken spelas.
+              <br />{copied ? "Länken är kopierad." : "Tryck för att kopiera länken."}
+            </span>
+          </div>
+        )
+      ) : (
+        <label className="c-field">
+          <span>{uploading ? "Laddar upp …" : songName ? <strong>{songName}</strong> : "Välj en låt (mp3, wav eller m4a)"}</span>
+          <input type="file" accept=".mp3,.wav,.m4a,audio/*" className="sr-only" disabled={uploading}
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); }} />
+        </label>
+      )}
+
+      <section className="c-list" aria-label="Högtalare">
+        {speakers.length === 0 && <Note>Inga högtalare än. Be folk skanna koden.</Note>}
+        {speakers.map((s) => {
+          const v = delays[s.phoneId] ?? 0;
+          const d = distances[s.phoneId];
+          const ready = source === "stream" ? d !== undefined : s.ready && s.songUrl === songUrl && !!songUrl;
           return (
-            <div
-              key={s.phoneId}
-              className={"absolute flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full font-mono text-sm font-semibold " + (ready ? "bg-primary text-primary-foreground" : "border border-foreground text-foreground")}
-              style={{ left: `${50 + 46 * Math.cos(a)}%`, top: `${50 + 46 * Math.sin(a)}%` }}
-            >
-              {numbers.get(s.phoneId)}
+            <div key={s.phoneId} className="c-item">
+              <span className={`c-dot ${ready ? "ok" : ""}`}>{numbers.get(s.phoneId)}</span>
+              <input type="range" min={-100} max={100} step={1} value={v} aria-label={`Fördröjning högtalare ${numbers.get(s.phoneId)}`}
+                onChange={(e) => setDelay(s.phoneId, Number(e.target.value))} />
+              <span className="c-item-meta">
+                <b>{d !== undefined ? <span className="c-signal">{d.toFixed(2)} m</span> : "ej mätt"}</b>
+                {v > 0 ? "+" : ""}{v} ms
+              </span>
             </div>
           );
         })}
       </section>
-
-      <p className="mt-4 text-center font-mono text-xs text-muted-foreground">
-        {speakers.length} högtalare · {speakers.filter((s) => s.ready && s.songUrl === songUrl && songUrl).length} redo
-      </p>
-
-      <section className="mx-auto mt-8 max-w-md space-y-6">
-        <label className="block border border-border px-4 py-4 font-mono text-sm">
-          <span className="text-muted-foreground">{uploading ? "Laddar upp…" : songName || "Välj låt (mp3, wav, m4a)"}</span>
-          <input type="file" accept=".mp3,.wav,.m4a,audio/*" className="sr-only" disabled={uploading}
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); }} />
-        </label>
-
-        {!earOn && (
-          <button onClick={() => void startEar()} className="w-full border border-primary py-4 font-display font-bold text-primary">
-            Starta mikrofon
-          </button>
-        )}
-        <div className="grid grid-cols-3 gap-2">
-          <button onClick={() => void calibrate()} disabled={!speakers.length || !earOn} className="border border-foreground py-4 font-display font-bold disabled:opacity-30">Kalibrera</button>
-          <button onClick={play} disabled={!allReady || playing} className="bg-primary py-4 font-display font-bold text-primary-foreground disabled:opacity-30">Spela</button>
-          <button onClick={stop} className="border border-destructive py-4 font-display font-bold text-destructive">Stopp</button>
-        </div>
-        {status && <p className="font-mono text-xs text-muted-foreground">{status}</p>}
-
-        {speakers.length > 0 && (
-          <div className="space-y-4">
-            {speakers.map((s) => {
-              const v = delays[s.phoneId] ?? 0;
-              return (
-                <div key={s.phoneId} className="grid grid-cols-[2rem_minmax(0,1fr)_4.5rem] items-center gap-3 font-mono text-sm">
-                  <span className="text-primary">{numbers.get(s.phoneId)}</span>
-                  <input type="range" min={-100} max={100} step={1} value={v} aria-label={`Fördröjning högtalare ${numbers.get(s.phoneId)}`}
-                    onChange={(e) => setDelay(s.phoneId, Number(e.target.value))} className="w-full accent-primary" />
-                  <span className="text-right">
-                    {v > 0 ? "+" : ""}{v} ms
-                    {distances[s.phoneId] !== undefined && <span className="block text-muted-foreground">{distances[s.phoneId]!.toFixed(2)} m</span>}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-    </main>
+    </Stage>
   );
 }

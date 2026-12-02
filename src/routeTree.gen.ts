@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as BubbleRouteImport } from './routes/bubble'
 import { Route as PlaceRouteImport } from './routes/place'
 import { Route as CenterCodeRouteImport } from './routes/center.$code'
+import { Route as DjCodeRouteImport } from './routes/dj.$code'
 import { Route as SpeakerCodeRouteImport } from './routes/speaker.$code'
 
 const IndexRoute = IndexRouteImport.update({
@@ -35,6 +36,11 @@ const CenterCodeRoute = CenterCodeRouteImport.update({
   path: '/center/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DjCodeRoute = DjCodeRouteImport.update({
+  id: '/dj/$code',
+  path: '/dj/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SpeakerCodeRoute = SpeakerCodeRouteImport.update({
   id: '/speaker/$code',
   path: '/speaker/$code',
@@ -46,6 +52,7 @@ export interface FileRoutesByFullPath {
   '/bubble': typeof BubbleRoute
   '/place': typeof PlaceRoute
   '/center/$code': typeof CenterCodeRoute
+  '/dj/$code': typeof DjCodeRoute
   '/speaker/$code': typeof SpeakerCodeRoute
 }
 export interface FileRoutesByTo {
@@ -53,6 +60,7 @@ export interface FileRoutesByTo {
   '/bubble': typeof BubbleRoute
   '/place': typeof PlaceRoute
   '/center/$code': typeof CenterCodeRoute
+  '/dj/$code': typeof DjCodeRoute
   '/speaker/$code': typeof SpeakerCodeRoute
 }
 export interface FileRoutesById {
@@ -61,15 +69,34 @@ export interface FileRoutesById {
   '/bubble': typeof BubbleRoute
   '/place': typeof PlaceRoute
   '/center/$code': typeof CenterCodeRoute
+  '/dj/$code': typeof DjCodeRoute
   '/speaker/$code': typeof SpeakerCodeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/bubble' | '/place' | '/center/$code' | '/speaker/$code'
+  fullPaths:
+    | '/'
+    | '/bubble'
+    | '/place'
+    | '/center/$code'
+    | '/dj/$code'
+    | '/speaker/$code'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/bubble' | '/place' | '/center/$code' | '/speaker/$code'
+  to:
+    | '/'
+    | '/bubble'
+    | '/place'
+    | '/center/$code'
+    | '/dj/$code'
+    | '/speaker/$code'
   id:
-    '__root__' | '/' | '/bubble' | '/place' | '/center/$code' | '/speaker/$code'
+    | '__root__'
+    | '/'
+    | '/bubble'
+    | '/place'
+    | '/center/$code'
+    | '/dj/$code'
+    | '/speaker/$code'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -77,6 +104,7 @@ export interface RootRouteChildren {
   BubbleRoute: typeof BubbleRoute
   PlaceRoute: typeof PlaceRoute
   CenterCodeRoute: typeof CenterCodeRoute
+  DjCodeRoute: typeof DjCodeRoute
   SpeakerCodeRoute: typeof SpeakerCodeRoute
 }
 
@@ -110,6 +138,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CenterCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dj/$code': {
+      id: '/dj/$code'
+      path: '/dj/$code'
+      fullPath: '/dj/$code'
+      preLoaderRoute: typeof DjCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/speaker/$code': {
       id: '/speaker/$code'
       path: '/speaker/$code'
@@ -125,6 +160,7 @@ const rootRouteChildren: RootRouteChildren = {
   BubbleRoute: BubbleRoute,
   PlaceRoute: PlaceRoute,
   CenterCodeRoute: CenterCodeRoute,
+  DjCodeRoute: DjCodeRoute,
   SpeakerCodeRoute: SpeakerCodeRoute,
 }
 export const routeTree = rootRouteImport
