@@ -52,8 +52,9 @@ export function createClock(_ch: Channel, _phoneId: string, onPrecisionMs?: (ms:
     for (let i = 0; i < BURST && !stopped; i++) {
       try {
         const s = await sample();
-        // Behåll den skarpaste mätningen, men låt en äldre än 60 s ersättas (klockor glider lite).
-        if (s && (!best || s.rtt <= best.rtt || s.at - best.at > 60000)) best = s;
+        // Byt bara till en klart skarpare mätning. Varje byte flyttar klockan några ms, och det skulle
+        // förstöra den akustiska synken. Långsam glidning fångas av omsynken var 30:e sekund.
+        if (s && (!best || s.rtt < best.rtt - 2)) best = s;
       } catch { /* nätet hackade, nästa försök */ }
     }
     if (best) onPrecisionMs?.(best.rtt / 2);
