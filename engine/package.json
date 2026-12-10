@@ -1,16 +1,16 @@
 {
-  "name": "engine",
+  "name": "conductor-engine",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Ultrasonic two-way ranging between phones (chirp, matched filter, BeepBeep distance)",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node test/sim.test.ts"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
   "type": "module",
   "dependencies": {
     "fft.js": "^4.0.4"
-  }
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "private": true
 }
