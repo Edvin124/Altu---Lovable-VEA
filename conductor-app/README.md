@@ -1,22 +1,29 @@
-# Conductor web app
+# Welcome to your Lovable project
 
-The web app for [Conductor](../README.md): parties, QR join, ultrasonic distance measurement and synced playback across phones. Built with TanStack Start, React and Supabase, and generated and hosted with [Lovable](https://lovable.dev).
+This project was built with [Lovable](https://lovable.dev).
+
+## Build with Lovable
+
+Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+
+- **Ship faster**: describe what you want to build and Lovable handles the code.
+- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
+- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
+
+## Development
+
+Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
 
 ```sh
-npm install
-npm run dev     # local dev server
-npm test        # unit tests (Vitest)
-npm run build   # production build
+git clone <this-repository-url>
+cd <repository-name>
+npm i
+npm run dev
 ```
 
-Set the Supabase URL and publishable key in `.env`, then run [`supabase/setup.sql`](supabase/setup.sql) once to create the `songs` storage bucket.
+## Built with
 
-Where things are:
-
-- `src/routes/` pages: `/`, `/center/$code`, `/speaker/$code`, `/place`, `/bubble`
-- `src/engine/` ultrasound engine (chirp, matched filter, two-way distance)
-- `src/lib/ranging.ts` measurement protocol between the center phone and a speaker
-- `src/lib/party.ts` Supabase Realtime channel `party:<CODE>`
-- `src/placement/` beep-guided placement mode
-
-Test on real phones through the deployed HTTPS URL. Embedded previews block the microphone.
+- TanStack Start
+- TypeScript
+- React
+- Tailwind CSS
