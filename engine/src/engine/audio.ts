@@ -1,6 +1,6 @@
 // Webbläsardelen: spela svep och spela in mikrofonen i en ringbuffert via AudioWorklet.
 
-export function emitChirp(ctx: AudioContext, chirp: Float32Array, when = 0, gain = 0.9) {
+export function emitChirp(ctx: AudioContext, chirp: Float32Array, when = 0, gain = 0.5) {
   const buf = ctx.createBuffer(1, chirp.length, ctx.sampleRate);
   buf.copyToChannel(chirp, 0);
   const src = ctx.createBufferSource();
