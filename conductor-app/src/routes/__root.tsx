@@ -82,16 +82,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { name: "theme-color", content: "#2B2817" },
-      // iPhone: öppna från hemskärmen i helskärm, med appens namn och mörkt statusfält.
+      // iPhone: open from the home screen in full screen, with the app's name and a dark status bar.
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: "Conductor" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
       { title: "Conductor" },
-      { name: "description", content: "Många telefoner, ett ljud." },
+      { name: "description", content: "Many phones, one sound." },
       { name: "author", content: "Lovable" },
       { property: "og:title", content: "Conductor" },
-      { property: "og:description", content: "Många telefoner, ett ljud." },
+      { property: "og:description", content: "Many phones, one sound." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@Lovable" },
@@ -118,7 +118,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="sv">
+    <html lang="en">
       <head>
         <HeadContent />
       </head>
@@ -133,11 +133,11 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
-  // Service workern registreras bara på den riktiga sidan, aldrig i Lovables förhandsvisning
-  // (en iframe) eller i dev, så att redigering aldrig visar en sparad gammal version.
+  // The service worker is only registered on the real site, never in Lovable's preview
+  // (an iframe) or in dev, so editing never shows a cached old version.
   useEffect(() => {
     if (import.meta.env.DEV || !("serviceWorker" in navigator) || window.self !== window.top) return;
-    navigator.serviceWorker.register("/sw.js").catch(() => { /* appen fungerar ändå */ });
+    navigator.serviceWorker.register("/sw.js").catch(() => { /* the app works anyway */ });
   }, []);
 
   return (

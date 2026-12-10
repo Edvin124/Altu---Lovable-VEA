@@ -14,10 +14,10 @@ import { ALIGN_LEAD_S, CENTER_CHIRP_S, chirpAndListen, delaysFromLags, distanceF
 export const Route = createFileRoute("/center/$code")({
   head: ({ params }) => ({
     meta: [
-      { title: `Mitten ${params.code} · Conductor` },
-      { name: "description", content: "Mittentelefonen styr orkestern." },
+      { title: `Center ${params.code} · Conductor` },
+      { name: "description", content: "The center phone conducts the orchestra." },
       { property: "og:title", content: "Conductor" },
-      { property: "og:description", content: "Mittentelefonen styr orkestern." },
+      { property: "og:description", content: "The center phone conducts the orchestra." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -44,7 +44,7 @@ function Center() {
   const [earOn, setEarOn] = useState(false);
   const [distances, setDistances] = useState<Record<string, number>>({});
   const earRef = useRef<Ear | null>(null);
-  // Mätkö: mitten piper och lyssnar för en högtalare i taget, annars krockar pipen.
+  // Measurement queue: the center chirps and listens for one speaker at a time, otherwise the chirps collide.
   const queueRef = useRef<string[]>([]);
   const busyRef = useRef(false);
   const seqRef = useRef(0);
@@ -58,7 +58,7 @@ function Center() {
   const roomRef = useRef<RoomScan | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [pinging, setPinging] = useState<string | null>(null);
-  // Effekter som alla högtalare kör i takt via den gemensamma klockan.
+  // Effects that every speaker runs in step via the shared clock.
   const [fx, setFx] = useState({ light: true, spin: false });
   const fxRef = useRef(fx);
   fxRef.current = fx;
@@ -77,7 +77,7 @@ function Center() {
     ch.on("presence", { event: "sync" }, () => setPeers(presenceList(ch.presenceState<PresenceMeta>())));
     ch.on("broadcast", { event: "join" }, () => {
       ch.send({ type: "broadcast", event: "delays", payload: { map: delaysRef.current } });
-      // Den som går med mitt i en låt ska också höras.
+      // Someone who joins in the middle of a song should be heard too.
       if (liveStreamRef.current) ch.send({ type: "broadcast", event: "stream_on", payload: {} });
       if (roomRef.current) ch.send({ type: "broadcast", event: "room", payload: { targetM: roomRef.current.targetM } });
       ch.send({ type: "broadcast", event: "fx", payload: fxRef.current });
@@ -162,22 +162,22 @@ function Center() {
       setStatus("");
       void pump();
     } catch {
-      setStatus("Mikrofonen kunde inte startas");
+      setStatus("The microphone could not be started");
     }
   }
 
   async function upload(file: File) {
     setUploading(true);
-    setStatus("Laddar upp…");
+    setStatus("Uploading…");
     let path: string, signedUrl: string;
     try {
       const prep = await prepareSongUpload({ data: { code, fileName: file.name } });
       path = prep.path;
       const up = await supabase.storage.from("songs").uploadToSignedUrl(path, prep.token, file, { contentType: file.type || "audio/mpeg" });
       if (up.error) throw up.error;
-    } catch { setStatus("Uppladdning misslyckades"); setUploading(false); return; }
+    } catch { setStatus("Upload failed"); setUploading(false); return; }
     try { signedUrl = (await shareSong({ data: { path } })).url; }
-    catch { setUploading(false); setStatus("Kunde inte dela låten"); return; }
+    catch { setUploading(false); setStatus("Could not share the song"); return; }
     setUploading(false);
     const signed = { data: { signedUrl } };
     setSongUrl(signed.data.signedUrl);
@@ -190,14 +190,14 @@ function Center() {
   function send(event: string, payload: Record<string, unknown>) {
     chRef.current?.send({ type: "broadcast", event, payload });
   }
-  /** Gemensam tid i ms (serverns klocka). */
+  /** Shared time in ms (the server's clock). */
   function hostNow() {
     const c = clockRef.current?.get();
     return c ? c.getSyncTime(performance.now() / 1000) * 1000 : Date.now();
   }
   async function play() {
-    // Ingen automatisk ultraljudsmätning: i ett rum fullt av folk blev den fel oftare än rätt.
-    // Grundsynken (serverklocka + telefonens egen ljudfördröjning) behöver ingen mätning.
+    // No automatic ultrasound measurement: in a room full of people it was wrong more often than right.
+    // The base sync (server clock + the phone's own output latency) needs no measurement.
     send("delays", { map: delaysRef.current });
     if (source === "stream") { liveStreamRef.current = true; send("stream_on", {}); setPlaying(true); return; }
     send("play", { songUrl, startAtHost: hostNow() + 3000 });
@@ -213,15 +213,15 @@ function Center() {
     send("stop", {});
     setPlaying(false);
   }
-  /** Akustisk synk: varje högtalare piper vid en gemensam tid, mitten hör när det faktiskt kommer fram. */
+  /** Acoustic sync: each speaker chirps at a shared time, and the center hears when it actually arrives. */
   async function syncAll(quiet = false) {
     const ear = earRef.current;
     const sync = clockRef.current?.get();
-    if (!ear || !sync) { if (!quiet) setStatus("Starta mikrofonen först"); return; }
+    if (!ear || !sync) { if (!quiet) setStatus("Start the microphone first"); return; }
     while (busyRef.current) await new Promise((r) => setTimeout(r, 100));
     busyRef.current = true;
     setSyncing(true);
-    if (!quiet) setStatus("Synkar …");
+    if (!quiet) setStatus("Syncing …");
     const lags: Record<string, number> = {};
     try {
       for (const sp of speakersRef.current) {
@@ -238,12 +238,12 @@ function Center() {
       void pump();
     }
     const n = Object.keys(lags).length;
-    if (!n) { if (!quiet) setStatus("Hörde inga högtalare. Volym på max och närmare mitten."); return; }
+    if (!n) { if (!quiet) setStatus("Heard no speakers. Turn the volume to max and move closer to the center."); return; }
     const map = { ...delaysRef.current, ...delaysFromLags(lags) };
     setDelays(map);
     send("delays", { map });
     const spread = Math.round((Math.max(...Object.values(lags)) - Math.min(...Object.values(lags))) * 1000);
-    if (!quiet) setStatus(`Synkat ${n} av ${speakersRef.current.length}. Skillnaden var ${spread} ms, nu utjämnad.`);
+    if (!quiet) setStatus(`Synced ${n} of ${speakersRef.current.length}. The difference was ${spread} ms, now evened out.`);
   }
 
   async function scan() {
@@ -251,10 +251,10 @@ function Center() {
     if (!ear) return;
     while (busyRef.current) await new Promise((r) => setTimeout(r, 100));
     busyRef.current = true;
-    setStatus("Lyssnar på rummet …");
+    setStatus("Listening to the room …");
     try {
       const r = await scanRoom(ear);
-      if (!r) { setStatus("Hörde inget eko. Lägg telefonen plant och försök igen."); return; }
+      if (!r) { setStatus("Heard no echo. Lay the phone flat and try again."); return; }
       setRoom(r);
       roomRef.current = r;
       send("room", { targetM: r.targetM });
@@ -278,28 +278,28 @@ function Center() {
   const canPlay = source === "stream" ? !!dj && speakers.length > 0 : allReady;
 
   const statusTone = syncing ? "busy" : playing ? "live" : "idle";
-  const statusText = status || (playing ? "Spelar i alla högtalare" : speakers.length
-    ? `${speakers.length} ${speakers.length === 1 ? "högtalare" : "högtalare"} redo`
-    : "Väntar på högtalare");
+  const statusText = status || (playing ? "Playing on every speaker" : speakers.length
+    ? `${speakers.length} ${speakers.length === 1 ? "speaker" : "speakers"} ready`
+    : "Waiting for speakers");
 
   return (
     <Stage
       code={code}
-      role="Mitten"
+      role="Center"
       wide
       footer={
         <>
           <div className="c-row">
             <button className="c-toggle" aria-pressed={fx.light} onClick={() => toggleFx("light")}>
-              <span className="c-toggle-dot" aria-hidden="true" />Ljusshow
+              <span className="c-toggle-dot" aria-hidden="true" />Light show
             </button>
             <button className="c-toggle" aria-pressed={fx.spin} onClick={() => toggleFx("spin")}>
-              <span className="c-toggle-dot" aria-hidden="true" />Snurra ljudet
+              <span className="c-toggle-dot" aria-hidden="true" />Spin the sound
             </button>
           </div>
           {playing
-            ? <Btn kind="danger" onClick={stop}>Stoppa</Btn>
-            : <Btn onClick={() => void play()} disabled={!canPlay}>Spela</Btn>}
+            ? <Btn kind="danger" onClick={stop}>Stop</Btn>
+            : <Btn onClick={() => void play()} disabled={!canPlay}>Play</Btn>}
         </>
       }
     >
@@ -309,12 +309,12 @@ function Center() {
           playing={playing}
           ping={pinging}
           getSpin={fx.spin && playing ? () => spinPhase(clockRef.current?.get() ?? null) : undefined}
-          label={`${speakers.length} högtalare runt mitten`}
+          label={`${speakers.length} speakers around the center`}
         >
           {playing || !speakerUrl ? (
             <Logo size={64} animate={playing} />
           ) : (
-            <div className="c-qr" aria-label="QR-kod för att bli högtalare">
+            <div className="c-qr" aria-label="QR code to become a speaker">
               <QRCodeSVG value={speakerUrl} bgColor="#F3EFE2" fgColor="#2B2817" marginSize={0} />
             </div>
           )}
@@ -324,52 +324,52 @@ function Center() {
 
       <div style={{ display: "grid", gap: 16 }}>
         {!playing && (
-          <p className="c-lead">Skanna koden för att bli högtalare. Lägg den här telefonen där ni ska dansa.</p>
+          <p className="c-lead">Scan the code to become a speaker. Put this phone where you will be dancing.</p>
         )}
 
         {room && (
           <Note tone="ok">
-            Närmaste vägg ca {room.nearestM.toFixed(1)} m. Högtalarna står bäst {room.targetM.toFixed(1)} m från mitten.
+            Nearest wall about {room.nearestM.toFixed(1)} m. The speakers work best {room.targetM.toFixed(1)} m from the center.
           </Note>
         )}
 
-        <div className="c-seg" role="group" aria-label="Ljudkälla">
-          <button aria-pressed={source === "stream"} onClick={() => setSource("stream")}>Från en dator</button>
-          <button aria-pressed={source === "file"} onClick={() => setSource("file")}>Ladda upp fil</button>
+        <div className="c-seg" role="group" aria-label="Audio source">
+          <button aria-pressed={source === "stream"} onClick={() => setSource("stream")}>From a computer</button>
+          <button aria-pressed={source === "file"} onClick={() => setSource("file")}>Upload a file</button>
         </div>
 
         {source === "stream" ? (
           dj ? (
-            <Note tone="ok">Datorn sänder. Det som spelas i fliken hörs i alla högtalare.</Note>
+            <Note tone="ok">The computer is sending. Whatever plays in the tab is heard on every speaker.</Note>
           ) : (
             <button className="c-source" onClick={() => { void navigator.clipboard?.writeText(djUrl); setCopied(true); }}>
               <Logo size={30} />
               <span>
-                Öppna <strong>{djUrl.replace(/^https?:\/\//, "")}</strong> i Chrome på en dator och dela fliken med musiken.
-                <br />{copied ? "Länken är kopierad." : "Tryck för att kopiera länken."}
+                Open <strong>{djUrl.replace(/^https?:\/\//, "")}</strong> in Chrome on a computer and share the tab with the music.
+                <br />{copied ? "The link is copied." : "Tap to copy the link."}
               </span>
             </button>
           )
         ) : (
           <label className="c-source">
             <Logo size={30} />
-            <span>{uploading ? "Laddar upp …" : songName ? <strong>{songName}</strong> : "Välj en låt (mp3, wav eller m4a)"}</span>
+            <span>{uploading ? "Uploading …" : songName ? <strong>{songName}</strong> : "Choose a song (mp3, wav or m4a)"}</span>
             <input type="file" accept=".mp3,.wav,.m4a,audio/*" className="sr-only" disabled={uploading}
               onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); }} />
           </label>
         )}
 
         <details className="c-tune">
-          <summary>Finsynk med ultraljud (frivilligt, i ett tyst rum)</summary>
+          <summary>Fine-tune with ultrasound (optional, in a quiet room)</summary>
           <div style={{ display: "grid", gap: 10, paddingTop: 12 }}>
-            <p className="c-small">Synken fungerar utan detta. Ultraljudet kan finjustera när rummet är tyst.</p>
+            <p className="c-small">Sync works without this. Ultrasound can fine-tune it when the room is quiet.</p>
             {!earOn ? (
-              <Btn kind="signal" onClick={() => void startEar()}>Starta mikrofonen</Btn>
+              <Btn kind="signal" onClick={() => void startEar()}>Start the microphone</Btn>
             ) : (
               <div className="c-row">
-                <Btn kind="ghost" onClick={() => void scan()} disabled={syncing}>Skanna rummet</Btn>
+                <Btn kind="ghost" onClick={() => void scan()} disabled={syncing}>Scan the room</Btn>
                 <Btn kind="signal" onClick={() => void syncAll()} disabled={!speakers.length || syncing}>
-                  {syncing ? "Synkar …" : "Finsynka"}
+                  {syncing ? "Syncing …" : "Fine-tune"}
                 </Btn>
               </div>
             )}
@@ -377,7 +377,7 @@ function Center() {
         </details>
 
         {speakers.length > 0 && (
-          <section aria-label="Högtalare" style={{ display: "grid", gap: 12 }}>
+          <section aria-label="Speakers" style={{ display: "grid", gap: 12 }}>
             <div className="c-chips">
               {speakers.map((s) => {
                 const d = distances[s.phoneId];
@@ -387,21 +387,21 @@ function Center() {
                   <div key={s.phoneId} className={`c-chip ${ok ? "ok" : ""}`}>
                     <span className="c-chip-n">{numbers.get(s.phoneId)}</span>
                     <span className="c-chip-meta">
-                      <b>{s.name || `Högtalare ${numbers.get(s.phoneId)}`}</b>
-                      {ok ? `Finsynkad ${v > 0 ? "+" : ""}${v} ms` : "I takt via klockan"}
+                      <b>{s.name || `Speaker ${numbers.get(s.phoneId)}`}</b>
+                      {ok ? `Fine-tuned ${v > 0 ? "+" : ""}${v} ms` : "In step via the clock"}
                     </span>
                   </div>
                 );
               })}
             </div>
             <details className="c-tune">
-              <summary>Finjustera för hand</summary>
+              <summary>Adjust by hand</summary>
               {speakers.map((s) => {
                 const v = delays[s.phoneId] ?? 0;
                 return (
                   <div key={s.phoneId} className="c-tune-row">
                     <span className="c-chip-n">{numbers.get(s.phoneId)}</span>
-                    <input type="range" min={-100} max={200} step={1} value={v} aria-label={`Fördröjning högtalare ${numbers.get(s.phoneId)}`}
+                    <input type="range" min={-100} max={200} step={1} value={v} aria-label={`Delay for speaker ${numbers.get(s.phoneId)}`}
                       onChange={(e) => setDelay(s.phoneId, Number(e.target.value))} />
                     <span>{v > 0 ? "+" : ""}{v} ms</span>
                   </div>

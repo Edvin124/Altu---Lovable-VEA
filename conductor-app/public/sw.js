@@ -1,7 +1,7 @@
-// Conductor service worker. Gör appen installerbar och snabb att starta.
-// Regel: bara byggfilerna under /assets/ sparas. De har ett hash i namnet och ändras aldrig,
-// så en ny publicering ger nya namn och kan aldrig fastna i en gammal version.
-// Sidor, servern, Supabase och ljud går alltid direkt mot nätet.
+// Conductor service worker. Makes the app installable and quick to start.
+// Rule: only the build files under /assets/ are cached. They have a hash in their name and never change,
+// so a new deploy gives new names and can never get stuck on an old version.
+// Pages, the server, Supabase and audio always go straight to the network.
 const CACHE = "conductor-assets-v1";
 
 self.addEventListener("install", () => self.skipWaiting());

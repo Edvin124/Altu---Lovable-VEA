@@ -11,16 +11,16 @@ import { SoundField } from "@/components/conductor/field";
 import { cleanName, NAME_MAX, randomName, saveName, savedName } from "@/lib/names";
 import { LIGHT_PERIOD_S, lightPhase, nearness, ringPos, spinGain, spinPhase } from "@/lib/fx";
 
-/** Ljusshowens färger, i paletten. Byts varannat varv, samtidigt på alla telefoner. */
+/** The light show's colors, from the palette. They change every other lap, at the same time on every phone. */
 const LIGHT_COLORS = ["#A7F6DD", "#3442A2", "#6588B3"];
 
 export const Route = createFileRoute("/speaker/$code")({
   head: ({ params }) => ({
     meta: [
-      { title: `Högtalare ${params.code} · Conductor` },
-      { name: "description", content: "Den här telefonen blir en högtalare." },
+      { title: `Speaker ${params.code} · Conductor` },
+      { name: "description", content: "This phone becomes a speaker." },
       { property: "og:title", content: "Conductor" },
-      { property: "og:description", content: "Den här telefonen blir en högtalare." },
+      { property: "og:description", content: "This phone becomes a speaker." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -31,7 +31,7 @@ export const Route = createFileRoute("/speaker/$code")({
 
 type Playback = {
   source: AudioBufferSourceNode;
-  startCtx: number; // ctx-tid då låtens position 0 ska spelas utan fördröjning
+  startCtx: number; // ctx time when the song's position 0 should play, without delay
   firstAt: number;
   pos: number | null;
   lastCtx: number;
@@ -41,19 +41,19 @@ type Playback = {
 function Speaker() {
   const { code } = Route.useParams();
   const [started, setStarted] = useState(false);
-  // Festnamnet: förifyllt med ett slumpat roligt namn (eller det man valde förra gången).
+  // The party name: prefilled with a random fun name (or the one picked last time).
   const [name, setName] = useState("");
   useEffect(() => { setName(savedName() || randomName()); }, []);
   const [number, setNumber] = useState<number | null>(null);
-  const [status, setStatus] = useState("Ansluter");
+  const [status, setStatus] = useState("Connecting");
   const [syncMs, setSyncMs] = useState<number | null>(null);
   const [delay, setDelay] = useState(0);
   const [distance, setDistance] = useState<number | null>(null);
   const [targetM, setTargetM] = useState(2);
   const [total, setTotal] = useState(1);
   const [measuring, setMeasuring] = useState(false);
-  // Ljudnivån läses av ljudfältet varje bildruta. En ref i stället för state: annars renderas
-  // hela sidan om 60 gånger per sekund.
+  // The sound field reads the level every frame. A ref instead of state: otherwise the whole
+  // page would re-render 60 times per second.
   const levelRef = useRef(0);
   const [live, setLive] = useState(false);
 
@@ -67,7 +67,7 @@ function Speaker() {
   const clockRef = useRef<Clock | null>(null);
   const streamPlayerRef = useRef<StreamPlayer | null>(null);
   const lastChunkRef = useRef(0);
-  // Effekterna läses varje bildruta, därför refs och inte state.
+  // The effects are read every frame, so refs and not state.
   const fxRef = useRef({ light: true, spin: false });
   const volRef = useRef<GainNode | null>(null);
   const lightRef = useRef<HTMLDivElement | null>(null);
@@ -80,17 +80,17 @@ function Speaker() {
     setName(final);
     saveName(final);
     nameRef.current = final;
-    // Högtalaren använder ALDRIG mikrofonen. På iPhone växlar en öppen mikrofon ljudet till
-    // samtalsläge (hörluren, sämre kvalitet). "playback" = musikläge, full högtalare,
-    // och det spelar även när ljudlöst-knappen är på.
+    // The speaker NEVER uses the microphone. On iPhone an open microphone switches audio to
+    // call mode (the earpiece, lower quality). "playback" = music mode, full speaker,
+    // and it plays even when the silent switch is on.
     const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
     if (session) session.type = "playback";
     const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     const ctx = new Ctx({ latencyHint: "playback" });
     await ctx.resume();
     ctxRef.current = ctx;
-    // All musik går genom ett lågpassfilter: 17,5–20 kHz är reserverat för ultraljudsmätningen.
-    // Två filter i rad = brantare: musiken når upp till ca 17 kHz, mätbandet (19,5 kHz+) lämnas tyst.
+    // All music goes through a low-pass filter: the band above 17.5 kHz is reserved for ultrasound measurement.
+    // Two filters in a row = steeper: the music reaches about 17 kHz and the measurement band (19.5 kHz+) stays quiet.
     const lp = ctx.createBiquadFilter();
     lp.type = "lowpass";
     lp.frequency.value = 17500;
@@ -100,7 +100,7 @@ function Speaker() {
     const an = ctx.createAnalyser();
     an.fftSize = 512;
     lp.connect(lp2).connect(an).connect(ctx.destination);
-    // Volymen först i kedjan: det snurrande ljudet skruvar den upp och ner.
+    // Volume first in the chain: the spinning sound turns it up and down.
     const vol = ctx.createGain();
     vol.connect(lp);
     volRef.current = vol;
@@ -115,7 +115,7 @@ function Speaker() {
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") void lock(); });
   }
 
-  // Ringarna andas med det som faktiskt kommer ur högtalaren.
+  // The rings breathe with what actually comes out of the speaker.
   useEffect(() => {
     if (!started) return;
     let raf = 0;
@@ -131,8 +131,8 @@ function Speaker() {
       const isLive = !!playRef.current || performance.now() - lastChunkRef.current < 3500;
       setLive(isLive);
 
-      // Effekter: alla telefoner räknar samma sak ur den gemensamma klockan, så de är i takt
-      // utan att något skickas över nätet.
+      // Effects: every phone computes the same thing from the shared clock, so they stay in step
+      // without anything being sent over the network.
       const f = fxRef.current;
       const sync = clockRef.current?.get() ?? null;
       const pos = ringPos(numberRef.current ?? 1, totalRef.current);
@@ -171,7 +171,7 @@ function Speaker() {
     clock.attach();
     const player = new StreamPlayer(ctx, out, clock.get, () => delayRef.current);
     streamPlayerRef.current = player;
-    player.muted = true; // tyst tills mitten trycker Spela
+    player.muted = true; // silent until the center presses Play
     let loadingUrl = "";
     let alive = true;
 
@@ -181,7 +181,7 @@ function Speaker() {
       if (bufferRef.current?.url === url || loadingUrl === url) return;
       loadingUrl = url;
       track({ ready: false, progress: 0 });
-      setStatus("Laddar låten 0 %");
+      setStatus("Loading the song 0%");
       try {
         const res = await fetch(url);
         const total = Number(res.headers.get("content-length") ?? 0);
@@ -194,19 +194,19 @@ function Speaker() {
           chunks.push(value);
           got += value.length;
           const pct = total ? Math.floor((got / total) * 100) : 0;
-          if (pct !== lastPct) { lastPct = pct; setStatus(`Laddar låten ${pct} %`); }
+          if (pct !== lastPct) { lastPct = pct; setStatus(`Loading the song ${pct}%`); }
         }
         const all = new Uint8Array(got);
         let o = 0;
         for (const c of chunks) { all.set(c, o); o += c.length; }
-        setStatus("Avkodar");
+        setStatus("Decoding");
         const buffer = await ctx.decodeAudioData(all.buffer);
         if (!alive || loadingUrl !== url) return;
         bufferRef.current = { url, buffer };
         track({ ready: true, progress: 100, songUrl: url });
-        setStatus("Redo");
+        setStatus("Ready");
       } catch {
-        setStatus("Låten gick inte att ladda");
+        setStatus("The song could not be loaded");
         loadingUrl = "";
       }
     }
@@ -220,7 +220,7 @@ function Speaker() {
     function play(songUrl: string, startAtHost: number) {
       const b = bufferRef.current;
       const sync = clock.get();
-      if (!b || b.url !== songUrl || !sync) { setStatus("Låten är inte laddad"); return; }
+      if (!b || b.url !== songUrl || !sync) { setStatus("The song is not loaded"); return; }
       stopPlayback();
       player.muted = true;
       const startCtx = perfToCtx(ctx, sync.getLocalTime(startAtHost / 1000) * 1000);
@@ -230,11 +230,11 @@ function Speaker() {
       const firstAt = Math.max(ctx.currentTime + 0.01, startCtx + delayRef.current / 1000);
       src.start(firstAt);
       playRef.current = { source: src, startCtx, firstAt, pos: null, lastCtx: firstAt, rate: 1 };
-      src.onended = () => { if (playRef.current?.source === src) { playRef.current = null; setStatus("Redo"); } };
-      setStatus("Spelar");
+      src.onended = () => { if (playRef.current?.source === src) { playRef.current = null; setStatus("Ready"); } };
+      setStatus("Playing");
     }
 
-    // Mjuk omsynk av filuppspelning: justera tempot högst ±2 % mot målpositionen.
+    // Smooth re-sync of file playback: adjust the tempo by at most ±2% toward the target position.
     const tick = setInterval(() => {
       const p = playRef.current;
       if (!p) return;
@@ -255,8 +255,8 @@ function Speaker() {
       setTotal(Math.max(1, nums.size));
       const center = list.find((m) => m.role === "center" && m.songUrl) ?? list.find((m) => m.role === "center");
       if (center?.songUrl) void load(center.songUrl);
-      else if (!center) setStatus("Väntar på mitten");
-      else if (!bufferRef.current && !playRef.current) setStatus("Redo");
+      else if (!center) setStatus("Waiting for the center");
+      else if (!bufferRef.current && !playRef.current) setStatus("Ready");
     });
     ch.on("broadcast", { event: "delays" }, ({ payload }) => {
       const ms = Number(payload.map?.[phoneId] ?? 0);
@@ -264,8 +264,8 @@ function Speaker() {
       setDelay(ms);
     });
     ch.on("broadcast", { event: "play" }, ({ payload }) => play(payload.songUrl, payload.startAtHost));
-    ch.on("broadcast", { event: "stop" }, () => { stopPlayback(); player.muted = true; player.reset(); setStatus("Pausad"); });
-    ch.on("broadcast", { event: "stream_on" }, () => { stopPlayback(); player.muted = false; player.reset(); setStatus("Spelar"); });
+    ch.on("broadcast", { event: "stop" }, () => { stopPlayback(); player.muted = true; player.reset(); setStatus("Paused"); });
+    ch.on("broadcast", { event: "stream_on" }, () => { stopPlayback(); player.muted = false; player.reset(); setStatus("Playing"); });
     ch.on("broadcast", { event: "stream_chunk" }, ({ payload }) => {
       if (playRef.current) return;
       lastChunkRef.current = performance.now();
@@ -304,7 +304,7 @@ function Speaker() {
 
   if (!started) {
     return (
-      <Stage code={code} role="Högtalare"
+      <Stage code={code} role="Speaker"
         footer={
           <>
             <div className="c-name">
@@ -312,11 +312,11 @@ function Speaker() {
                 className="c-input c-name-input"
                 value={name}
                 maxLength={NAME_MAX}
-                aria-label="Ditt festnamn"
+                aria-label="Your party name"
                 autoComplete="off"
                 onChange={(e) => setName(e.target.value)}
               />
-              <button type="button" className="c-dice" aria-label="Slumpa ett nytt namn" onClick={() => setName(randomName())}>
+              <button type="button" className="c-dice" aria-label="Pick a new random name" onClick={() => setName(randomName())}>
                 <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
                   <rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" strokeWidth="2" />
                   <circle cx="8.5" cy="8.5" r="1.6" fill="currentColor" /><circle cx="15.5" cy="15.5" r="1.6" fill="currentColor" />
@@ -324,17 +324,17 @@ function Speaker() {
                 </svg>
               </button>
             </div>
-            <Btn onClick={() => void become()}>Bli högtalare</Btn>
+            <Btn onClick={() => void become()}>Become a speaker</Btn>
           </>
         }>
-        <SoundField dots={DEMO_DOTS} highlight="me" label="Din telefon blir en punkt i ljudfältet">
+        <SoundField dots={DEMO_DOTS} highlight="me" label="Your phone becomes a dot in the sound field">
           <span className="c-big" style={{ fontSize: 48 }}>?</span>
         </SoundField>
-        <h1 className="c-h1">Din telefon blir en del av ljudet.</h1>
+        <h1 className="c-h1">Your phone becomes part of the sound.</h1>
         <ol className="c-steps">
-          <li>Skruva upp volymen till max.</li>
-          <li>Stäng av ljudlöst-läget om du kan. Telefonen spelar ändå, men högre.</li>
-          <li>Lägg telefonen där skärmen säger, med skärmen uppåt.</li>
+          <li>Turn the volume all the way up.</li>
+          <li>Turn off silent mode if you can. The phone plays anyway, but louder.</li>
+          <li>Put the phone where the screen says, screen facing up.</li>
         </ol>
       </Stage>
     );
@@ -343,20 +343,20 @@ function Speaker() {
   const playingNow = live;
   numberRef.current = number;
   totalRef.current = total;
-  // Rita alla högtalare runt mitten, med den här telefonen markerad på sin plats.
+  // Draw every speaker around the center, with this phone marked in its place.
   const n = Math.max(total, number ?? 1);
   const dots = Array.from({ length: n }, (_, i) => ({ id: i + 1 === number ? "me" : `p${i + 1}`, label: i + 1, ok: true }));
   return (
-    <Stage code={code} role="Högtalare"
+    <Stage code={code} role="Speaker"
       footer={
         <>
           <p className="c-lead c-center" style={{ textAlign: "center" }}>
-            Lägg telefonen ca <b className="c-mint">{targetM.toFixed(1)} m</b> från mitten, vid{" "}
-            <b className="c-mint">kl {clockHour(number ?? 1, total)}</b>. Exakt plats spelar ingen roll, synken mäts automatiskt.
+            Put the phone about <b className="c-mint">{targetM.toFixed(1)} m</b> from the center, at{" "}
+            <b className="c-mint">{clockHour(number ?? 1, total)} o'clock</b>. The exact spot does not matter, sync is measured automatically.
           </p>
           <p className="c-small" style={{ textAlign: "center" }}>
-            Klocka ±{syncMs === null ? "–" : syncMs.toFixed(1)} ms · fördröjning {delay > 0 ? "+" : ""}{delay} ms
-            {distance !== null && <> · {distance.toFixed(2)} m från mitten</>}
+            Clock ±{syncMs === null ? "–" : syncMs.toFixed(1)} ms · delay {delay > 0 ? "+" : ""}{delay} ms
+            {distance !== null && <> · {distance.toFixed(2)} m from the center</>}
           </p>
         </>
       }>
@@ -366,7 +366,7 @@ function Speaker() {
         playing={playingNow}
         ping={measuring ? "me" : null}
         getLevel={() => levelRef.current}
-        label={`Högtalare ${number ?? ""} av ${n}`}
+        label={`Speaker ${number ?? ""} of ${n}`}
         getSpin={fxRef.current.spin && playingNow ? () => spinPhase(clockRef.current?.get() ?? null) : undefined}
       >
         <span className="c-big" aria-hidden="true">{number ?? "–"}</span>
@@ -374,13 +374,13 @@ function Speaker() {
       <div ref={lightRef} className="c-light" aria-hidden="true" />
       <p className="c-h2 c-center" style={{ textAlign: "center" }}>{name}</p>
       <Status tone={measuring ? "busy" : playingNow ? "live" : "idle"}>
-        {measuring ? "Synkar med mitten" : playingNow ? "Spelar" : status}
+        {measuring ? "Syncing with the center" : playingNow ? "Playing" : status}
       </Status>
     </Stage>
   );
 }
 
-/** Sprid högtalarna jämnt runt mitten: högtalare n av N får en klockposition (12 = rakt fram). */
+/** Spread the speakers evenly around the center: speaker n of N gets a clock position (12 = straight ahead). */
 const DEMO_DOTS = Array.from({ length: 6 }, (_, i) => ({ id: i === 2 ? "me" : `d${i}`, ok: true }));
 
 function clockHour(n: number, total: number) {

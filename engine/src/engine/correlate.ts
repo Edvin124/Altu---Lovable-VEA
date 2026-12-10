@@ -1,6 +1,6 @@
-// Matchat filter: hittar var chirpen finns i en inspelning via korskorrelation i frekvensdomänen.
-// FFT:n kommer från fft.js (öppen källkod) i stället för en egen implementation.
-// @ts-ignore fft.js saknar typer
+// Matched filter: finds where the chirp is in a recording, by cross-correlation in the frequency domain.
+// The FFT comes from fft.js (open source) instead of our own implementation.
+// @ts-ignore fft.js has no types
 import FFT from "fft.js";
 
 export type Arrival = { sample: number; timeMs: number; confidence: number };
@@ -11,7 +11,7 @@ function nextPow2(n: number) {
   return p;
 }
 
-/** Korskorrelationens belopp för varje fördröjning 0..signal.length-1. */
+/** Magnitude of the cross-correlation for every lag 0..signal.length-1. */
 export function crossCorrelate(signal: Float32Array, template: Float32Array): Float32Array {
   const size = nextPow2(signal.length + template.length);
   const fft = new FFT(size);
@@ -25,7 +25,7 @@ export function crossCorrelate(signal: Float32Array, template: Float32Array): Fl
   fft.completeSpectrum(a);
   fft.realTransform(b, tIn);
   fft.completeSpectrum(b);
-  // A * conj(B) ger korrelation (inte faltning)
+  // A * conj(B) gives correlation (not convolution)
   const prod = fft.createComplexArray();
   for (let i = 0; i < size; i++) {
     const ar = a[2 * i], ai = a[2 * i + 1], br = b[2 * i], bi = b[2 * i + 1];
@@ -34,7 +34,7 @@ export function crossCorrelate(signal: Float32Array, template: Float32Array): Fl
   }
   const res = fft.createComplexArray();
   fft.inverseTransform(res, prod);
-  // Enveloppen: beloppet av korrelationen, utjämnat över en period av ~18 kHz-bärvågen
+  // The envelope: magnitude of the correlation, smoothed over one period of the ~18 kHz carrier
   const out = new Float32Array(signal.length);
   for (let i = 0; i < signal.length; i++) out[i] = Math.abs(res[2 * i]);
   const w = 3;
@@ -53,9 +53,9 @@ function median(arr: Float32Array) {
 }
 
 /**
- * Hittar upp till maxPeaks chirpankomster, sorterade i tidsordning.
- * Ankomsten = första punkten där enveloppen når 50 % av toppen (robust mot eko,
- * eftersom eko kommer efter direktljudet och kan vara starkare än det).
+ * Finds up to maxPeaks chirp arrivals, sorted by time.
+ * The arrival is the first point where the envelope reaches 50% of the peak (robust against echo,
+ * because an echo comes after the direct sound and can be louder than it).
  */
 export function findArrivals(
   recording: Float32Array,
@@ -73,7 +73,7 @@ export function findArrivals(
     let best = -1, bestV = 0;
     for (let i = 0; i < env.length; i++) if (!used[i] && env[i] > bestV) { bestV = env[i]; best = i; }
     if (best < 0) break;
-    // Gå bakåt till första punkten över 50 % av toppen (direktljudets framkant)
+    // Walk back to the first point above 50% of the peak (the leading edge of the direct sound)
     let onset = best;
     const lim = Math.max(0, best - Math.round(0.01 * sampleRate));
     for (let i = best; i >= lim; i--) if (env[i] >= 0.5 * bestV) onset = i;

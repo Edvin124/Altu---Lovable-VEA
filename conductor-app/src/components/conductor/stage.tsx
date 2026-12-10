@@ -2,12 +2,12 @@ import { Link } from "@tanstack/react-router";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 /**
- * Märket: en punkt (mitten-telefonen) och tre bågar som öppnar sig åt höger, som en ljudvåg
- * och som ett C. Öppningen pekar dit ljudet går.
- * `animate`: bågarna ritas upp en i taget och pulserar sedan i tur och ordning, som om märket spelar.
+ * The mark: a dot (the center phone) and three arcs opening to the right, like a sound wave
+ * and like a C. The opening points where the sound goes.
+ * `animate`: the arcs draw in one at a time and then pulse in turn, as if the mark were playing.
  */
 export function Logo({ size = 28, animate = false }: { size?: number; animate?: boolean }) {
-  // Bågar med en öppning på 80° mot höger. Varje båge ritas som en path så att den kan ritas upp.
+  // Arcs with an 80° opening to the right. Each arc is a path so it can be drawn in.
   const arc = (r: number) => {
     const gap = (40 * Math.PI) / 180;
     const x1 = 24 + r * Math.cos(gap), y1 = 24 - r * Math.sin(gap);
@@ -24,7 +24,7 @@ export function Logo({ size = 28, animate = false }: { size?: number; animate?: 
   );
 }
 
-/** Kvar för äldre anrop: samma som Logo. */
+/** Kept for older callers: same as Logo. */
 export const Mark = Logo;
 
 export function Stage({ code, role, children, footer, wide = false }: {
@@ -33,7 +33,7 @@ export function Stage({ code, role, children, footer, wide = false }: {
   return (
     <main className={`c-stage ${wide ? "is-wide" : ""}`}>
       <header className="c-top">
-        <Link to="/" className="c-brand" aria-label="Conductor, till startsidan">
+        <Link to="/" className="c-brand" aria-label="Conductor, to the start page">
           <Logo size={26} />
           <span>conductor</span>
         </Link>
@@ -58,7 +58,7 @@ export function Note({ children, tone }: { children: ReactNode; tone?: "warn" | 
   return <p className={`c-note ${tone ? `c-note-${tone}` : ""}`} role={tone === "warn" ? "alert" : undefined}>{children}</p>;
 }
 
-/** En rad status: liten färgad punkt + text. Punkten pulserar när något pågår. */
+/** One line of status: a small colored dot + text. The dot pulses while something is happening. */
 export function Status({ children, tone = "idle" }: { children: ReactNode; tone?: "idle" | "live" | "busy" | "warn" }) {
   return (
     <p className={`c-status c-status-${tone}`} aria-live="polite">

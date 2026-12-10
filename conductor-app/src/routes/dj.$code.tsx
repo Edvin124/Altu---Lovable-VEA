@@ -10,10 +10,10 @@ import { SoundField } from "@/components/conductor/field";
 export const Route = createFileRoute("/dj/$code")({
   head: ({ params }) => ({
     meta: [
-      { title: `Ljudkälla ${params.code} · Conductor` },
-      { name: "description", content: "Spela vad som helst från datorn i alla högtalare." },
+      { title: `Audio source ${params.code} · Conductor` },
+      { name: "description", content: "Play anything from your computer on every speaker." },
       { property: "og:title", content: "Conductor" },
-      { property: "og:description", content: "Spela vad som helst från datorn i alla högtalare." },
+      { property: "og:description", content: "Play anything from your computer on every speaker." },
       { property: "og:type", content: "website" },
       { name: "robots", content: "noindex" },
     ],
@@ -70,8 +70,8 @@ function Dj() {
     } catch (e) {
       setError(
         e instanceof Error && e.message === "NO_AUDIO"
-          ? "Fliken delades utan ljud. Försök igen och kryssa i Dela även flikljud."
-          : "Delningen avbröts. Tryck igen och välj fliken där musiken spelas.",
+          ? "The tab was shared without audio. Try again and tick Also share tab audio."
+          : "Sharing was cancelled. Tap again and pick the tab where the music is playing.",
       );
     }
   }
@@ -83,36 +83,36 @@ function Dj() {
   }
 
   return (
-    <Stage code={code} role="Ljudkälla" wide
+    <Stage code={code} role="Source" wide
       footer={
         <>
           {sending
-            ? <Btn kind="danger" onClick={stop}>Sluta sända</Btn>
-            : <Btn onClick={() => void start()} disabled={!supported || !center}>Välj flik att sända</Btn>}
+            ? <Btn kind="danger" onClick={stop}>Stop sending</Btn>
+            : <Btn onClick={() => void start()} disabled={!supported || !center}>Choose a tab to send</Btn>}
           {error && <Note tone="warn">{error}</Note>}
-          {!supported && <Note tone="warn">Den här webbläsaren kan inte dela flikljud. Använd Chrome på en dator.</Note>}
-          {supported && !center && <Note>Väntar på att mitten-telefonen öppnar festen med koden {code}.</Note>}
+          {!supported && <Note tone="warn">This browser cannot share tab audio. Use Chrome on a computer.</Note>}
+          {supported && !center && <Note>Waiting for the center phone to open the party with the code {code}.</Note>}
         </>
       }>
       <SoundField
         dots={Array.from({ length: speakers }, (_, k) => ({ id: `s${k}`, label: k + 1, ok: true }))}
         playing={sending}
         getLevel={() => Math.min(1, (senderRef.current?.level() ?? 0) * 4)}
-        label={`${speakers} högtalare tar emot från datorn`}
+        label={`${speakers} speakers receiving from the computer`}
       >
         <div className="c-core-label">
-          <span className="c-h2">{sending ? "Sänder" : "Tyst"}</span>
-          <span className="c-small">{speakers} högtalare</span>
+          <span className="c-h2">{sending ? "Sending" : "Silent"}</span>
+          <span className="c-small">{speakers} {speakers === 1 ? "speaker" : "speakers"}</span>
         </div>
       </SoundField>
       <div style={{ display: "grid", gap: 20 }}>
-        <h1 className="c-h1">Spela vad som helst.</h1>
+        <h1 className="c-h1">Play anything.</h1>
         <ol className="c-steps">
-          <li>Öppna Spotify, YouTube eller annat i en annan flik och starta musiken.</li>
-          <li>Tryck Välj flik att sända, välj den fliken och kryssa i Dela även flikljud.</li>
-          <li>Tryck Spela på mitten-telefonen. Datorn blir tyst och ljudet kommer från telefonerna.</li>
+          <li>Open Spotify, YouTube or anything else in another tab and start the music.</li>
+          <li>Tap Choose a tab to send, pick that tab and tick Also share tab audio.</li>
+          <li>Tap Play on the center phone. The computer goes quiet and the sound comes from the phones.</li>
         </ol>
-        <Status tone={synced === null ? "busy" : "idle"}>Klocka {synced === null ? "synkas …" : `synkad ±${synced.toFixed(1)} ms`}</Status>
+        <Status tone={synced === null ? "busy" : "idle"}>Clock {synced === null ? "syncing …" : `synced ±${synced.toFixed(1)} ms`}</Status>
       </div>
     </Stage>
   );

@@ -1,7 +1,7 @@
 {
   "name": "Conductor",
   "short_name": "Conductor",
-  "description": "Alla telefoner i rummet blir ett högtalarsystem.",
+  "description": "Every phone in the room becomes one speaker system.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

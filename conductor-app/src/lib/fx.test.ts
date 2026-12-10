@@ -2,23 +2,23 @@ import { describe, expect, it } from "vitest";
 import { nearness, ringPos, spinGain, spinPhase, SPIN_PERIOD_S } from "./fx";
 import type { SyncClientT } from "./clock";
 
-describe("effekter", () => {
-  it("sprider högtalarna jämnt runt ringen", () => {
+describe("effects", () => {
+  it("spreads the speakers evenly around the ring", () => {
     expect([1, 2, 3, 4].map((n) => ringPos(n, 4))).toEqual([0, 0.25, 0.5, 0.75]);
   });
 
-  it("snurret är starkast vid den högtalare det står på och svagt mitt emot", () => {
+  it("the spin is loudest at the speaker it points at and quiet opposite", () => {
     expect(spinGain(0.25, 0.25)).toBeCloseTo(1, 6);
     expect(spinGain(0.25, 0.75)).toBeLessThan(0.13);
-    expect(spinGain(0.25, 0.75)).toBeGreaterThan(0.1); // aldrig helt tyst
+    expect(spinGain(0.25, 0.75)).toBeGreaterThan(0.1); // never fully silent
   });
 
-  it("räknar avståndet runt ringen åt rätt håll vid kl 12 (0 och 0,98 ligger nära)", () => {
+  it("measures distance around the ring the right way at 12 o'clock (0 and 0.98 are close)", () => {
     expect(nearness(0.98, 0)).toBeGreaterThan(0.98);
   });
 
-  it("två telefoner med samma klocka får samma fas, oavsett egen lokal tid", () => {
-    // Telefon A ligger 5 s före servern, B 3 s efter. Gemensam tid är densamma.
+  it("two phones on the same clock get the same phase, whatever their local time", () => {
+    // Phone A is 5 s ahead of the server, B 3 s behind. Shared time is the same.
     const a: SyncClientT = { getSyncTime: (l) => l - 5, getLocalTime: (s) => s + 5 };
     const b: SyncClientT = { getSyncTime: (l) => l + 3, getLocalTime: (s) => s - 3 };
     const now = performance.now() / 1000;

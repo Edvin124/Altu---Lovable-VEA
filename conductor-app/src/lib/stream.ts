@@ -1,32 +1,32 @@
-// "Spela vad som helst": en dator delar en webbläsarflik med ljud (Spotify Web Player, YouTube ...),
-// klipper ljudet i bitar om 400 ms och sänder dem på kanalen. Varje bit bär den GEMENSAMMA klocktiden
-// för sitt första sampel. Alla högtalare spelar biten vid exakt den tiden + en fast buffert + sin egen
-// fördröjning från ultraljudsmätningen. Samma buffert för alla = synk, oavsett nätets fördröjning.
+// "Play anything": a computer shares a browser tab with audio (Spotify Web Player, YouTube ...),
+// cuts the audio into chunks and sends them on the channel. Each chunk carries the SHARED clock time
+// of its first sample. Every speaker plays the chunk at exactly that time + a fixed buffer + its own
+// delay from the ultrasound measurement. The same buffer for everyone = sync, whatever the network delay.
 //
-// Varför Supabase-kanalen och inte WebRTC: skol- och konferens-wifi blockerar ofta trafik mellan
-// enheter (client isolation). Kanalen går via internet och fungerar ändå. 24 kHz mono 16 bit räcker
-// för musik i en telefonhögtalare.
+// Why the Supabase channel and not WebRTC: school and conference Wi-Fi often blocks traffic between
+// devices (client isolation). The channel goes over the internet and works anyway. 24 kHz mono is enough
+// for music in a phone speaker.
 //
-// Varför 2 s-bitar och 8 bitar per sampel: Supabase räknar varje utskick EN gång PER MOTTAGARE,
-// och gratisnivån tål 100 meddelanden/s. Med 0,4 s-bitar (2,5/s) tog det slut vid ca 40 telefoner.
-// 2 s-bitar = 0,5/s per telefon, alltså ca 200 telefoner, vilket också är taket för anslutningar.
-// mu-law (samma kodning som telefoni) halverar storleken: 2 s = 48 KB, 64 KB som text, under 256 KB.
+// Why 2 s chunks and 8 bits per sample: Supabase counts every broadcast ONCE PER RECIPIENT,
+// and the free tier allows 100 messages/s. With 0.4 s chunks (2.5/s) it ran out at about 40 phones.
+// 2 s chunks = 0.5/s per phone, so about 200 phones, which is also the connection limit.
+// mu-law (the same encoding as telephony) halves the size: 2 s = 48 KB, 64 KB as text, under 256 KB.
 
 import { ctxToPerf, perfToCtx, type SyncClientT } from "@/lib/clock";
 
 export const STREAM_RATE = 24000;
 export const CHUNK_SAMPLES = 48000; // 2 s
 /**
- * Fast buffert mellan inspelning och uppspelning. En bit skickas först när den är full (2 s),
- * sedan nätet. 3,2 s ger ca 1 s marginal för nätets variation.
+ * Fixed buffer between capture and playback. A chunk is only sent when it is full (2 s),
+ * then the network adds its delay. 3.2 s leaves about 1 s of margin for network jitter.
  */
 export const STREAM_LATENCY_S = 3.2;
-/** Avvikelse innan uppspelningen hoppar till rätt plats (annars spelas bitarna kant i kant). */
+/** Drift allowed before playback jumps to the right position (otherwise chunks play back to back). */
 const RESYNC_S = 0.01;
 
 export type Chunk = { seq: number; t: number; sr: number; d: string };
 
-// ---------- Kodning ----------
+// ---------- Encoding ----------
 function toBase64(bytes: Uint8Array) {
   let s = "";
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -38,8 +38,8 @@ function fromBase64(b64: string) {
   for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
   return out;
 }
-// mu-law: logaritmisk 8-bitarskodning. Tysta partier får fin upplösning, starka grov,
-// precis som örat. Felet är ca 1-2 % av nivån, och i en telefonhögtalare hörs det inte.
+// mu-law: logarithmic 8-bit encoding. Quiet parts get fine resolution, loud parts coarse,
+// just like the ear. The error is about 1-2% of the level, and inaudible in a phone speaker.
 const MU = 255;
 export function encode(f: Float32Array) {
   const out = new Uint8Array(f.length);
@@ -60,7 +60,7 @@ export function decode(b64: string) {
   return f;
 }
 
-// ---------- Sändare (datorn) ----------
+// ---------- Sender (the computer) ----------
 const CAPTURE_WORKLET = `
 class Cap extends AudioWorkletProcessor {
   constructor() { super(); this.buf = new Float32Array(${CHUNK_SAMPLES}); this.n = 0; this.t0 = 0; }
@@ -82,8 +82,8 @@ registerProcessor('stream-capture', Cap);
 export type Sender = { stop: () => void; level: () => number };
 
 /**
- * Be användaren dela en flik med ljud och börja sända.
- * Chrome på dator: välj fliken och kryssa i "Dela även flikljud".
+ * Ask the user to share a tab with audio and start sending.
+ * Chrome on desktop: pick the tab and tick "Also share tab audio".
  */
 export async function startSender(
   getSync: () => SyncClientT | null,
@@ -99,7 +99,7 @@ export async function startSender(
     display.getTracks().forEach((t) => t.stop());
     throw new Error("NO_AUDIO");
   }
-  display.getVideoTracks().forEach((t) => t.stop()); // bara ljudet behövs
+  display.getVideoTracks().forEach((t) => t.stop()); // only the audio is needed
   tracks[0]!.addEventListener("ended", onEnded);
 
   const ctx = new AudioContext({ sampleRate: STREAM_RATE });
@@ -120,7 +120,7 @@ export async function startSender(
     let sum = 0;
     for (let i = 0; i < data.length; i += 8) sum += data[i]! * data[i]!;
     lvl = Math.sqrt(sum / (data.length / 8));
-    if (!sync) return; // ingen gemensam klocka än: sänd inget hellre än osynkat
+    if (!sync) return; // no shared clock yet: send nothing rather than send out of sync
     const t = sync.getSyncTime(ctxToPerf(ctx, e.data.t0) / 1000);
     send({ seq: seq++, t, sr: ctx.sampleRate, d: encode(data) });
   };
@@ -137,7 +137,7 @@ export async function startSender(
   };
 }
 
-// ---------- Mottagare (högtalarna) ----------
+// ---------- Receiver (the speakers) ----------
 export class StreamPlayer {
   private next = 0;
   private lastSeq = -2;
@@ -154,11 +154,11 @@ export class StreamPlayer {
     const sync = this.getSync();
     if (!sync || this.muted) return;
     const target = perfToCtx(this.ctx, sync.getLocalTime(c.t + STREAM_LATENCY_S) * 1000) + this.getDelayMs() / 1000;
-    if (target < this.ctx.currentTime + 0.01) return; // för sent, hoppa över hellre än att spela fel
+    if (target < this.ctx.currentTime + 0.01) return; // too late: skip it rather than play it at the wrong time
     const f = decode(c.d);
     const buf = this.ctx.createBuffer(1, f.length, c.sr);
     buf.copyToChannel(f, 0);
-    // Spela kant i kant så länge vi ligger rätt. Hoppa bara om vi glidit iväg eller tappat en bit.
+    // Play back to back while we are on time. Only jump if we have drifted or lost a chunk.
     if (c.seq !== this.lastSeq + 1 || Math.abs(this.next - target) > RESYNC_S) this.next = target;
     const src = this.ctx.createBufferSource();
     src.buffer = buf;

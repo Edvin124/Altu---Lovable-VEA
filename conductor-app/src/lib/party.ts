@@ -10,7 +10,7 @@ export type PresenceMeta = {
   progress?: number;
   songUrl?: string;
   syncMs?: number;
-  /** Festnamnet högtalaren valt, t.ex. "DJ Tofflan". */
+  /** The party name the speaker picked, e.g. "DJ Slipper". */
   name?: string;
 };
 
