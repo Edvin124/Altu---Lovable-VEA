@@ -1,9 +1,13 @@
 // Ultraljudssvep (linjär chirp) med Hann-fönster.
 // Varför chirp och inte ren ton: ett svep ger en skarp topp i korskorrelationen,
 // så ankomsttiden kan bestämmas på delar av en millisekund även med eko och brus.
-export const CHIRP_F0 = 17500;
-export const CHIRP_F1 = 20000;
-export const CHIRP_MS = 40;
+// 19,5–21,5 kHz: över det de flesta vuxna hör (ca 17–19 kHz), under Nyquist även vid 44,1 kHz (22 kHz).
+// Längre svep (60 ms) ger samma mätsäkerhet vid lägre volym, så högtalaren inte "spräcker" ner hörbart ljud.
+export const CHIRP_F0 = 19500;
+export const CHIRP_F1 = 21500;
+export const CHIRP_MS = 60;
+/** Uppspelningsvolym för mätsvepet. Lägre = tystare och mindre distorsion i telefonhögtalaren. */
+export const CHIRP_GAIN = 0.5;
 
 export function createChirp(
   sampleRate: number,
