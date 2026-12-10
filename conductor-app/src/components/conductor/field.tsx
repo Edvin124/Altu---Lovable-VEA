@@ -1,17 +1,17 @@
 import { useEffect, useRef, type ReactNode } from "react";
 
 /**
- * Ljudfältet: hela rummet sett uppifrån. Mitten-telefonen är kärnan, varje högtalare en punkt
- * på en ring runt den (360°). Ritas på canvas eftersom vågorna är många och ändras varje bildruta.
+ * The sound field: the whole room seen from above. The center phone is the core, every speaker a dot
+ * on a ring around it (360°). Drawn on a canvas because there are many waves and they change every frame.
  *
- * Vad man ser:
- * - Vilar: punkterna andas, en svag bana roterar sakta.
- * - Spelar: i varje takt skickar ALLA punkter ut en våg samtidigt. Eftersom de står lika långt
- *   bort möts vågorna i kärnan exakt samtidigt, och kärnan blixtrar. Det är synken, synlig.
- * - Synkar (`ping`): bara den högtalare som mäts skickar en våg, i signalfärg, och kärnan svarar
- *   när vågen når fram. Så ser publiken att mitten lyssnar på en telefon i taget.
+ * What you see:
+ * - Idle: the dots breathe, a faint track rotates slowly.
+ * - Playing: on every beat ALL dots send out a wave at the same time. Because they are the same distance
+ *   away, the waves meet in the core at exactly the same time, and the core flashes. That is the sync, made visible.
+ * - Syncing (`ping`): only the speaker being measured sends a wave, in the signal color, and the core answers
+ *   when the wave arrives. That way the audience sees the center listening to one phone at a time.
  *
- * Ljudet påverkas inte: Web Audio spelar i en egen tråd, det här är bara bildrutor.
+ * The audio is not affected: Web Audio plays on its own thread, this is only frames.
  */
 
 export type FieldDot = { id: string; label?: string | number | undefined; ok?: boolean | undefined };
@@ -24,7 +24,7 @@ const C = {
   indigo: [52, 66, 162],
   bone: [243, 239, 226],
 };
-/** Hur mycket större canvasen är än fältet. Måste stämma med inset i CSS (-20 % per sida = 1,4). */
+/** How much bigger the canvas is than the field. Must match the inset in CSS (-20% per side = 1.4). */
 const BLEED = 1.4;
 const rgba = (c: number[], a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
@@ -41,20 +41,20 @@ export function SoundField({
 }: {
   dots: FieldDot[];
   playing?: boolean;
-  /** Id på högtalaren som mäts just nu. */
+  /** Id of the speaker being measured right now. */
   ping?: string | null;
-  /** Id på "den här" högtalaren (på högtalarens egen skärm). */
+  /** Id of "this" speaker (on the speaker's own screen). */
   highlight?: string | null;
-  /** Ljudnivå 0..1, läses varje bildruta utan att React renderar om. */
+  /** Sound level 0..1, read every frame without React re-rendering. */
   getLevel?: (() => number) | undefined;
-  /** Var det snurrande ljudet är (0..1 runt ringen), eller undefined när det inte snurrar. */
+  /** Where the spinning sound is (0..1 around the ring), or undefined when it is not spinning. */
   getSpin?: (() => number) | undefined;
   bpm?: number;
   children?: ReactNode;
   label: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  // Allt som animationen läser ligger i en ref, så loopen startas en gång och aldrig om.
+  // Everything the animation reads lives in a ref, so the loop starts once and never restarts.
   const live = useRef({ dots, playing, ping, highlight, getLevel, getSpin, bpm });
   live.current = { dots, playing, ping, highlight, getLevel, getSpin, bpm };
 
@@ -89,8 +89,8 @@ export function SoundField({
       const s = live.current;
       const t = (now - t0) / 1000;
       const cx = w / 2, cy = h / 2;
-      // Canvasen är större än fältet (se .c-field-canvas) så att vågor kan tona ut utanför.
-      const R = (Math.min(w, h) / BLEED) * 0.42; // högtalarringen
+      // The canvas is bigger than the field (see .c-field-canvas) so waves can fade out beyond it.
+      const R = (Math.min(w, h) / BLEED) * 0.42; // the speaker ring
       const n = Math.max(1, s.dots.length);
       const pos = (i: number) => {
         const a = (i / n) * Math.PI * 2 - Math.PI / 2;
@@ -98,7 +98,7 @@ export function SoundField({
       };
       lvl = lvl * 0.8 + Math.min(1, s.getLevel?.() ?? (s.playing ? 0.5 : 0)) * 0.2;
 
-      // Nya vågor: takten när musik spelar, en våg per mätning när mitten synkar.
+      // New waves: on the beat while music plays, one wave per measurement while the center syncs.
       const beatS = 60 / s.bpm;
       if (s.playing && !reduce && t - lastBeat >= beatS && s.dots.length) {
         lastBeat = t;
@@ -113,7 +113,7 @@ export function SoundField({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
-      // Djup: ett indigofält som växer med ljudet.
+      // Depth: an indigo glow that grows with the sound.
       const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 1.25);
       glow.addColorStop(0, rgba(C.indigo, 0.55 + lvl * 0.3));
       glow.addColorStop(0.55, rgba(C.indigo, 0.16 + lvl * 0.1));
@@ -121,7 +121,7 @@ export function SoundField({
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, w, h);
 
-      // Banan högtalarna står på, med gradmarkeringar som roterar långsamt i vila.
+      // The track the speakers stand on, with degree ticks that rotate slowly when idle.
       ctx.strokeStyle = rgba(C.bone, 0.1);
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -139,13 +139,13 @@ export function SoundField({
         ctx.stroke();
       }
 
-      // Vågorna: cirklar som växer från en högtalare. Radien R betyder att vågen nått kärnan.
-      const speed = R / 0.9; // px per sekund, vågen når mitten på 0,9 s
+      // The waves: circles growing from a speaker. Radius R means the wave has reached the core.
+      const speed = R / 0.9; // px per second, the wave reaches the center in 0.9 s
       for (let k = waves.length - 1; k >= 0; k--) {
         const wv = waves[k]!;
         const r = (t - wv.born) * speed;
         if (r > R * 1.45 || wv.from >= n) { waves.splice(k, 1); continue; }
-        if (!wv.hit && r >= R) { wv.hit = true; coreFlash = 1; } // vågen har nått mitten
+        if (!wv.hit && r >= R) { wv.hit = true; coreFlash = 1; } // the wave has reached the center
         const [x, y] = pos(wv.from);
         const fade = Math.max(0, 1 - r / (R * 1.45)) ** 1.5;
         const col = wv.tone === "signal" ? C.steel : C.mint;
@@ -156,7 +156,7 @@ export function SoundField({
         ctx.stroke();
       }
 
-      // Det snurrande ljudet: en ljuskägla från mitten som sveper runt ringen.
+      // The spinning sound: a beam of light from the center sweeping around the ring.
       const spin = s.getSpin?.();
       if (spin !== undefined) {
         const a = spin * Math.PI * 2 - Math.PI / 2;
@@ -172,7 +172,7 @@ export function SoundField({
         ctx.fill();
       }
 
-      // Kärnan: mitten-telefonen. Blixtrar när vågorna möts.
+      // The core: the center phone. Flashes when the waves meet.
       coreFlash *= 0.9;
       const coreR = R * 0.08 * (1 + coreFlash * 0.6 + lvl * 0.25);
       const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, coreR * 5);
@@ -183,7 +183,7 @@ export function SoundField({
       ctx.arc(cx, cy, coreR * 5, 0, Math.PI * 2);
       ctx.fill();
 
-      // Högtalarna.
+      // The speakers.
       s.dots.forEach((d, i) => {
         const [x, y] = pos(i);
         const me = s.highlight === d.id;
@@ -193,7 +193,7 @@ export function SoundField({
         if (spin !== undefined) {
           let dd = Math.abs(spin - i / n) % 1;
           if (dd > 0.5) dd = 1 - dd;
-          base *= 1 + Math.exp(-((dd / 0.16) ** 2)) * 0.7; // högtalaren som spelar starkast just nu växer
+          base *= 1 + Math.exp(-((dd / 0.16) ** 2)) * 0.7; // the speaker playing loudest right now grows
         }
         const r = base * (1 + (s.playing ? lvl * 0.35 : breathe * 0.08));
         if (me || pinging) {
@@ -219,7 +219,7 @@ export function SoundField({
       if (!reduce) raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
-    // Med reducerad rörelse ritas en stillbild, och den ritas om när innehållet ändras.
+    // With reduced motion we draw a still image, and redraw it when the content changes.
     const still = reduce ? setInterval(() => requestAnimationFrame(draw), 500) : null;
     return () => {
       cancelAnimationFrame(raf);

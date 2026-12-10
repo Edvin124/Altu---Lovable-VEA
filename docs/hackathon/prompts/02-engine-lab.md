@@ -1,10 +1,10 @@
-# Spår 2: MOTOR (Lovable-konto 2)
+# Track 2: ENGINE (Lovable account 2)
 
-> Produkt: **Conductor** (se `Beskrivning`). I promptarna är *center* = The Conductor (telefonen i mitten) och *speaker* = en telefon i The Orchestra.
+> Translated from Swedish; the UI labels in the original prompt were Swedish. Product: **Conductor** (see [`product-vision.md`](../product-vision.md)). In the prompts, *center* = The Conductor (the phone in the middle) and *speaker* = a phone in The Orchestra.
 
-Läs `00-gemensamt-kontrakt.md` först. Kopiera hela kodblocket nedan som första prompt i Lovable.
+Read [`00-shared-contract.md`](00-shared-contract.md) first. Copy the whole code block below as your first prompt in Lovable.
 
-Klistra in först. När Claude levererar `src/engine/`-koden: klistra in den med prompten längre ner.
+Paste this first. When Claude delivers the `src/engine/` code, paste it in with the prompt further down. (In the end we used the single prompt [`02-engine-all-in-one.md`](02-engine-all-in-one.md) instead.)
 
 ```
 Build a measurement lab page at /lab for ultrasonic acoustic ranging between two phones in the browser. Plain, functional, but follow the design rules below. No landing page.
@@ -16,10 +16,10 @@ THE IDEA (two-way ranging, "BeepBeep" method)
 - Distance in meters = 343 / 2 * ((aOtherA - aSelfA) - (aSelfB - aOtherB)) / 1000, with times in ms. Clock offsets and device latencies cancel out, so no clock sync is needed.
 
 PAGE
-- Room code input + "Gå med" (Supabase Realtime broadcast channel "party:<CODE>", presence for the two phones; first to join is A, second is B).
-- A "Starta mikrofon" button: creates AudioContext at 48000 Hz, getUserMedia with echoCancellation:false, noiseSuppression:false, autoGainControl:false, and records into a rolling 2-second buffer using an AudioWorklet.
-- A "Mät" button on A: A broadcasts chirp_request, plays its chirp; B plays its chirp 300 ms after receiving the request. After 1 s both analyse their buffers and broadcast chirp_report {phoneId, aSelfMs, aOtherMs}. Both screens show the computed distance huge (e.g. "1,42 m"), plus the raw numbers and a confidence value.
-- A "Mät kontinuerligt" toggle that repeats every 700 ms and shows a live chart of the last 30 distances (simple SVG line, no chart library needed).
+- Room code input + "Join" (Supabase Realtime broadcast channel "party:<CODE>", presence for the two phones; first to join is A, second is B).
+- A "Start microphone" button: creates AudioContext at 48000 Hz, getUserMedia with echoCancellation:false, noiseSuppression:false, autoGainControl:false, and records into a rolling 2-second buffer using an AudioWorklet.
+- A "Measure" button on A: A broadcasts chirp_request, plays its chirp; B plays its chirp 300 ms after receiving the request. After 1 s both analyse their buffers and broadcast chirp_report {phoneId, aSelfMs, aOtherMs}. Both screens show the computed distance huge (e.g. "1.42 m"), plus the raw numbers and a confidence value.
+- A "Measure continuously" toggle that repeats every 700 ms and shows a live chart of the last 30 distances (simple SVG line, no chart library needed).
 - Show the input level meter and any error on screen.
 
 ENGINE
@@ -35,4 +35,4 @@ DESIGN: background #07070A, text #F2F2F2, accent #C6FF3D, warning #FF4D2E, fonts
 Done when: two phones 1 m apart show a distance between 0.8 and 1.2 m, and moving one phone to 2 m changes the reading accordingly.
 ```
 
-Steg 2: när /lab är byggd, klistra in hela `02b-MOTOR-kod-klistra-in.md` som nästa prompt.
+Step 2: when /lab is built, paste the whole of [`02b-engine-paste-code.md`](02b-engine-paste-code.md) as the next prompt.

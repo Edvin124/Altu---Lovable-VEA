@@ -1,9 +1,9 @@
 <!-- Lovable wrote this file; it is not part of your task. Keep it, and ask the user before deleting or reverting it. -->
 
-# Ledstjärna
+# North star
 
-Vänner fyller ett rum med musik som spelas synkat från alla deras telefoner
+Friends fill a room with music played in sync from all their phones
 
-## Mått
+## Metric
 
-Timmar av låtuppspelning på anslutna högtalartelefoner varje vecka
+Hours of song playback on connected speaker phones every week

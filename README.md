@@ -4,9 +4,11 @@
 
 Conductor turns the phones already in a room into one synchronized wireless speaker system. It runs in the browser, so there is no app to install. One phone listens from where people are, and inaudible ultrasound lines the others up so that the music from every phone reaches the listener at the same moment.
 
-🥈 **2nd place** at the CAIS × Altu "Off-label" hackathon with Lovable (2 December 2026). Built in one day by [Edvin Hedström](https://github.com/Edvin124), [Valter Lundström](https://github.com/ItsValter007) and [Ali Hareth](https://github.com/Ali-Hareth).
+🥈 **2nd place** at [Off-label: Altu × Lovable × CAIS Hackathon](https://luma.com/j90n20nm), a one-day hackathon run by Chalmers AI Society at Chalmers University of Technology, Gothenburg, on 2 December 2026. The brief: *"Build in Lovable what Lovable was never meant to build."* We answered with hardware: a speaker system made of software. Built in one day by [Edvin Hedström](https://github.com/Edvin124), [Valter Lundström](https://github.com/ItsValter007) and [Ali Hareth](https://github.com/Ali-Hareth).
 
 **Live demo:** [conductor-midnight-banner.lovable.app](https://conductor-midnight-banner.lovable.app) (open it on two or more phones)
+
+> **Status: finished.** This is the hackathon project as we left it. The live demo and the screenshots show the version we presented, which has a Swedish interface. The code in this repo has been translated to English.
 
 <p align="center">
   <img src="docs/images/start.png" width="250" alt="Start screen: every phone in the room becomes a speaker">
@@ -141,7 +143,7 @@ The prompts and the contract are in [`docs/hackathon/prompts/`](docs/hackathon/p
 | **[Valter Lundström](https://github.com/ItsValter007)** | Product description, placement track, hosted the Lovable project |
 | **[Ali Hareth](https://github.com/Ali-Hareth)** | Shared contract, ultrasound engine, merging the tracks, sync and streaming |
 
-## Next steps
+## If we kept going
 
 - Real surround: give each phone a channel (front left, rear right and so on) based on where it stands, instead of the same mono signal everywhere.
 - Connect the music services people already use, instead of sharing a tab.

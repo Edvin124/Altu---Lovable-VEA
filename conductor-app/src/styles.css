@@ -77,8 +77,8 @@
 }
 
 :root {
-  /* Ljudfältet. Olivsvart rum, mint = ljud och handling, indigo = djup bakom vågorna,
-     stålblå = mätning och sekundärt. Indigo används aldrig till text: för låg kontrast mot rummet. */
+  /* The sound field. Olive-black room, mint = sound and action, indigo = depth behind the waves,
+     steel blue = measurement and secondary. Indigo is never used for text: too little contrast against the room. */
   --radius: 1.25rem;
   --olive: #2B2817;
   --olive-2: #353120;
@@ -140,8 +140,8 @@
 @keyframes breathe { 0%,100% { transform: scale(0.94); opacity: .55 } 50% { transform: scale(1); opacity: .9 } }
 @utility animate-breathe { animation: breathe 6s ease-in-out infinite; }
 
-/* ==== Conductor UI: ljudfältet ==== */
-html, body { overflow-x: clip; } /* fältets vågor får gå utanför, men aldrig ge sidled-scroll */
+/* ==== Conductor UI: the sound field ==== */
+html, body { overflow-x: clip; } /* the field's waves may overflow, but never cause sideways scrolling */
 body { background:
   radial-gradient(120% 60% at 50% -10%, rgba(52, 66, 162, 0.28), transparent 60%),
   var(--olive); background-attachment: fixed; }
@@ -159,7 +159,7 @@ body { background:
 .c-body { flex: 1; display: flex; flex-direction: column; gap: 20px; padding-top: 12px; }
 .c-foot { display: flex; flex-direction: column; gap: 10px; padding-top: 18px; }
 
-/* Typografi: Unbounded bär rösten, Instrument Sans gör jobbet. */
+/* Typography: Unbounded carries the voice, Instrument Sans does the work. */
 .c-h1 { font: 600 clamp(30px, 8.6vw, 44px)/1.06 var(--font-display); letter-spacing: -0.025em; text-wrap: balance; }
 .c-h2 { font: 600 20px/1.2 var(--font-display); letter-spacing: -0.01em; }
 .c-lead { font-size: 17px; line-height: 1.5; color: var(--muted-foreground); max-width: 36ch; text-wrap: pretty; }
@@ -169,7 +169,7 @@ body { background:
 .c-signal { color: var(--signal); }
 .c-mint { color: var(--mint); }
 
-/* Loggan */
+/* The logo */
 .c-logo { display: block; color: var(--mint); overflow: visible; }
 .c-logo-arc { fill: none; stroke: currentColor; stroke-linecap: round; }
 .c-logo .a2 { opacity: .72; } .c-logo .a3 { opacity: .45; }
@@ -181,7 +181,7 @@ body { background:
 @keyframes c-pulse { 0%, 100% { stroke-width: var(--sw, inherit); filter: none; } 40% { filter: drop-shadow(0 0 6px rgba(167, 246, 221, .7)); } }
 @keyframes c-pop { from { transform: scale(0); } to { transform: scale(1); } }
 
-/* Ljudfältet */
+/* The sound field */
 .c-field-wrap { position: relative; width: min(100%, 440px); aspect-ratio: 1; margin: 0 auto; }
 .c-field-canvas { position: absolute; inset: -20%; width: 140%; height: 140%; display: block; pointer-events: none; }
 .c-field-core { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
@@ -191,7 +191,7 @@ body { background:
 .c-qr svg { width: 100%; height: 100%; display: block; }
 .c-core-label { display: grid; place-items: center; gap: 6px; text-align: center; }
 
-/* Status: en rad med en levande punkt */
+/* Status: one line with a live dot */
 .c-status { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 15px; font-weight: 500; text-align: center; min-height: 24px; }
 .c-status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted-foreground); flex: none; }
 .c-status-live .c-status-dot { background: var(--mint); box-shadow: 0 0 0 0 rgba(167,246,221,.6); animation: c-beacon 1.6s ease-out infinite; }
@@ -199,7 +199,7 @@ body { background:
 .c-status-warn { color: var(--destructive); } .c-status-warn .c-status-dot { background: var(--destructive); }
 @keyframes c-beacon { 0% { box-shadow: 0 0 0 0 rgba(167,246,221,.55); } 100% { box-shadow: 0 0 0 10px rgba(167,246,221,0); } }
 
-/* Knappar: piller, en tydlig huvudhandling per skärm */
+/* Buttons: pills, one clear main action per screen */
 .c-btn { min-height: 56px; border-radius: 999px; padding: 0 24px; font: 600 16px/1 var(--font-display); letter-spacing: -0.005em;
   display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; cursor: pointer;
   border: 1.5px solid transparent; transition: transform 140ms cubic-bezier(.3,1.4,.5,1), background 180ms, box-shadow 220ms, opacity 160ms; }
@@ -213,7 +213,7 @@ body { background:
 .c-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .c-row .c-btn { padding: 0 14px; font-size: 14px; white-space: nowrap; }
 
-/* Ljudkälla */
+/* Audio source */
 .c-seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--olive-2); border-radius: 999px; padding: 4px; }
 .c-seg button { min-height: 44px; border-radius: 999px; font-weight: 600; font-size: 15px; color: var(--muted-foreground); transition: background 180ms, color 180ms; }
 .c-seg button[aria-pressed="true"] { background: var(--bone); color: var(--olive); }
@@ -230,7 +230,7 @@ body { background:
 .c-note-warn { color: var(--destructive); }
 .c-note-ok { color: var(--mint); }
 
-/* Högtalarna hos mitten: brickor i stället för en lång lista */
+/* The speakers on the center: tiles instead of a long list */
 .c-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .c-chip { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; background: var(--olive-2);
   border: 1px solid var(--border); border-radius: 16px; padding: 10px 12px; }
@@ -250,7 +250,7 @@ body { background:
 .c-steps li::before { counter-increment: s; content: counter(s); width: 28px; height: 28px; border-radius: 50%;
   background: rgba(167, 246, 221, .14); color: var(--mint); display: grid; place-items: center; font: 700 13px var(--font-display); }
 
-/* Startsidan: ett enda koreograferat intro */
+/* The start page: one choreographed intro */
 .c-intro > * { animation: c-rise .8s cubic-bezier(.2,.8,.2,1) both; }
 .c-intro > :nth-child(2) { animation-delay: .25s; } .c-intro > :nth-child(3) { animation-delay: .4s; } .c-intro > :nth-child(4) { animation-delay: .55s; }
 @keyframes c-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
@@ -262,10 +262,10 @@ body { background:
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; }
   .c-logo-arc { stroke-dashoffset: 0 !important; } }
 
-/* Ljusshow: hela skärmen blir en lampa. Opaciteten styrs per bildruta från JS. */
+/* Light show: the whole screen becomes a lamp. Opacity is set per frame from JS. */
 .c-light { position: fixed; inset: 0; z-index: 40; pointer-events: none; opacity: 0; background: var(--mint); }
 
-/* Effektknappar hos mitten */
+/* Effect buttons on the center */
 .c-toggle { min-height: 48px; border-radius: 999px; border: 1.5px solid var(--input); color: var(--muted-foreground);
   display: inline-flex; align-items: center; justify-content: center; gap: 10px; font: 600 14px/1 var(--font-display);
   white-space: nowrap; padding: 0 12px; transition: background 180ms, color 180ms, border-color 180ms; }
@@ -273,14 +273,14 @@ body { background:
 .c-toggle[aria-pressed="true"] { color: var(--olive); background: var(--mint); border-color: var(--mint); }
 .c-toggle[aria-pressed="true"] .c-toggle-dot { background: var(--olive); border-color: var(--olive); }
 
-/* Huvudknapparna ligger alltid kvar i nederkant, även när sidan är lång (mitten-telefonen). */
+/* The main buttons always stay at the bottom, even when the page is long (the center phone). */
 .c-foot { position: sticky; bottom: 0; z-index: 30; margin: 0 -20px; padding: 14px 20px max(4px, env(safe-area-inset-bottom));
   background: var(--olive); }
-/* Kort övertoning ovanför knapparna: innehållet glider in under dem i stället för att klippas av. */
+/* A short fade above the buttons: content slides in under them instead of being cut off. */
 .c-foot::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 28px; pointer-events: none;
   background: linear-gradient(to top, var(--olive), rgba(43, 40, 23, 0)); }
 
-/* Festnamnet på högtalarens startskärm */
+/* The party name on the speaker's start screen */
 .c-name { display: grid; grid-template-columns: 1fr 56px; gap: 8px; }
 .c-name-input { font: 600 18px/1 var(--font-display); letter-spacing: 0; padding: 0 20px; }
 .c-dice { min-height: 56px; border-radius: 999px; border: 1.5px solid var(--input); color: var(--mint); display: grid; place-items: center;

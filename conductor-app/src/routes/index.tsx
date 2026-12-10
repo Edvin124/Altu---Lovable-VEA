@@ -8,9 +8,9 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Conductor" },
-      { name: "description", content: "Alla telefoner i rummet blir ett högtalarsystem, synkat med ultraljud." },
+      { name: "description", content: "Every phone in the room becomes one speaker system, synced with ultrasound." },
       { property: "og:title", content: "Conductor" },
-      { property: "og:description", content: "Alla telefoner i rummet blir ett högtalarsystem, synkat med ultraljud." },
+      { property: "og:description", content: "Every phone in the room becomes one speaker system, synced with ultrasound." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -18,7 +18,7 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-// Sex låtsashögtalare så att startsidan visar vad appen gör innan någon tryckt på något.
+// Six pretend speakers, so the start page shows what the app does before anyone taps anything.
 const DEMO = Array.from({ length: 6 }, (_, i) => ({ id: `demo${i}`, ok: true }));
 
 function Index() {
@@ -31,7 +31,7 @@ function Index() {
       wide
       footer={
         <>
-          <Btn onClick={() => navigate({ to: "/center/$code", params: { code: makeCode() } })}>Starta en fest</Btn>
+          <Btn onClick={() => navigate({ to: "/center/$code", params: { code: makeCode() } })}>Start a party</Btn>
           <form
             className="c-row"
             onSubmit={(e) => { e.preventDefault(); if (valid) navigate({ to: "/speaker/$code", params: { code } }); }}
@@ -40,30 +40,30 @@ function Index() {
               className="c-input"
               value={code}
               maxLength={4}
-              placeholder="KOD"
-              aria-label="Festens kod"
+              placeholder="CODE"
+              aria-label="Party code"
               autoComplete="off"
               autoCapitalize="characters"
               onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, ""))}
             />
-            <Btn kind="ghost" type="submit" disabled={!valid}>Bli högtalare</Btn>
+            <Btn kind="ghost" type="submit" disabled={!valid}>Become a speaker</Btn>
           </form>
-          {install.kind === "prompt" && <Btn kind="ghost" onClick={install.run}>Installera appen</Btn>}
+          {install.kind === "prompt" && <Btn kind="ghost" onClick={install.run}>Install the app</Btn>}
           {install.kind === "ios" && (
-            <Note>Lägg Conductor på hemskärmen: tryck på Dela i Safari och välj Lägg till på hemskärmen.</Note>
+            <Note>Put Conductor on your home screen: tap Share in Safari and choose Add to Home Screen.</Note>
           )}
         </>
       }
     >
       <div className="c-intro">
-        <SoundField dots={DEMO} playing label="Sex telefoner runt en mittentelefon, vågorna möts i mitten">
+        <SoundField dots={DEMO} playing label="Six phones around a center phone, the waves meet in the middle">
           <Logo size={72} animate />
         </SoundField>
       </div>
       <div className="c-intro" style={{ display: "grid", gap: 16 }}>
-        <h1 className="c-h1">Varje telefon i rummet blir en högtalare.</h1>
+        <h1 className="c-h1">Every phone in the room becomes a speaker.</h1>
         <p className="c-lead">
-          En telefon i mitten håller ihop festen. Alla andra spelar i takt, så ljudet når dig samtidigt från alla håll.
+          One phone in the middle holds the party together. All the others play in step, so the sound reaches you at the same time from every direction.
         </p>
       </div>
     </Stage>
@@ -73,10 +73,10 @@ function Index() {
 type InstallEvent = Event & { prompt: () => Promise<void> };
 
 /**
- * Vilken installationshjälp som passar telefonen.
- * Android och Chrome: webbläsaren skickar beforeinstallprompt, då visar vi en egen knapp.
- * iPhone: Safari har ingen sådan händelse, så vi förklarar Dela-menyn i stället.
- * Redan installerad (standalone): visa ingenting.
+ * Which install help fits this phone.
+ * Android and Chrome: the browser fires beforeinstallprompt, and we show our own button.
+ * iPhone: Safari has no such event, so we explain the Share menu instead.
+ * Already installed (standalone): show nothing.
  */
 function useInstall() {
   const [state, setState] = useState<{ kind: "none" | "ios" | "prompt"; run: () => void }>({ kind: "none", run: () => {} });
