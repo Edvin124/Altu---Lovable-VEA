@@ -1,49 +1,136 @@
-# Altu – Lovable – VEA: Conductor
+# Conductor
 
 **Every phone is an instrument. Every room is a concert hall.**
-CAIS x Altu "Off-label" hackathon, 2 december 2026. Produktbeskrivning: [`Beskrivning`](Beskrivning).
 
-## Vad vi bygger just nu
+Conductor turns the phones already in a room into one synchronized wireless speaker system. It runs in the browser, so there is no app to install. Phones measure their distance to the listener with inaudible ultrasound, so the sound from every phone reaches the listener at the same moment.
 
-En telefon är **The Conductor** och ligger där lyssnarna är. Alla andra telefoner blir **The Orchestra** och spelar samma låt. Ultraljud (17,5 till 20 kHz, ohörbart) mäter fördröjning och avstånd, så att ljudet från alla telefoner når lyssnaren exakt samtidigt. När du placerar en telefon piper den som Apples "Hitta": snabbare ju närmare rätt plats, tills den säger GODKÄNT.
+🥈 **2nd place** at the CAIS × Altu "Off-label" hackathon with Lovable (2 December 2026). We built it in one day as a team of three.
 
-## Vem gör vad
+**Live demo:** [conductor-midnight-banner.lovable.app](https://conductor-midnight-banner.lovable.app) (open it on two or more phones)
 
-| Lovable-konto | Spår | Prompt | Klart när |
-|---|---|---|---|
-| 1 | **APP** | [`prompts/01-APP-lovable1.md`](prompts/01-APP-lovable1.md) | 3 telefoner spelar samma låt synkat från The Conductor |
-| 2 | **MOTOR** | [`prompts/02-MOTOR-ALLT-I-ETT.md`](prompts/02-MOTOR-ALLT-I-ETT.md) (en enda prompt) | Två telefoner mäter avstånd inom ±20 cm |
-| 3 | **HITTA** | [`prompts/03-HITTA-lovable3.md`](prompts/03-HITTA-lovable3.md) | Pipet snabbas upp mot målet, GODKÄNT visas |
-| Claude | **Motor + integration** | [`engine/`](engine/) | Ljudmotorn klar och testad (se nedan). Slår ihop spåren kl ~16:30 |
+<p align="center">
+  <img src="docs/images/start.png" width="260" alt="Start screen: every phone in the room becomes a speaker">
+  &nbsp;&nbsp;
+  <img src="docs/images/center-upload.png" width="260" alt="Center phone showing a QR code for other phones to join">
+</p>
 
-Gemensamma regler (meddelanden, mappar, design): [`prompts/00-gemensamt-kontrakt.md`](prompts/00-gemensamt-kontrakt.md).
+## How it works
 
-## Tidsplan
+1. **Start a party.** One phone, the *conductor*, goes where the listeners are and opens the microphone.
+2. **Scan the QR code.** Other phones join the room in the browser and become speakers. No accounts.
+3. **Measure the distances.** Each speaker phone and the center phone take turns emitting a short ultrasonic chirp (17.5 to 20 kHz, inaudible to most adults). From the two recordings, Conductor works out how far away each speaker is.
+4. **Play in sync.** Every phone starts the song at the same moment on a shared clock. Phones closer to the listener wait a little longer, so all the sound arrives together.
 
-| Tid | Mål |
+## The technical problem
+
+Playing the same song on several phones is easy. Getting it to arrive *at the same time* is the hard part:
+
+- **Every phone has its own clock**, and the clocks can be hundreds of milliseconds apart.
+- **Every phone has its own hidden audio latency**, between asking the OS to play a sound and the speaker actually moving, and between the microphone hearing something and the app getting the samples.
+- **Sound is slow.** It travels about 34 cm per millisecond, so a phone 3 m away is about 9 ms late compared with one next to the listener.
+
+### Ultrasonic two-way ranging
+
+We used the *BeepBeep* two-way ranging method. Both phones record continuously and each one chirps once. Each phone then measures, **in its own recording only**, the time between its own chirp and the other phone's chirp:
+
+```
+(aOther_A − aSelf_A) − (aSelf_B − aOther_B) = 2 · distance / speed of sound
+```
+
+Because each phone compares two timestamps from its own audio clock, clock offsets and hidden playback/recording latencies cancel out. What remains is the round-trip flight time of the sound.
+
+To find the chirps in a noisy recording, [`correlate.ts`](engine/src/engine/correlate.ts) uses an FFT-based matched filter (cross-correlation with a Hann-windowed linear chirp). It takes the **leading edge** of the correlation peak rather than its maximum, because a reflection off a wall can be louder than the direct sound but always arrives later.
+
+In a simulation with two phones that have different clocks, different hidden latencies, background noise and an echo **louder than the direct sound**, the engine measures distances from 0.5 to 3.5 m to within about **1.5 cm** ([`engine/test/sim.test.ts`](engine/test/sim.test.ts)).
+
+### Synchronized playback
+
+- **Shared clock:** speakers sync to the center phone with [@ircam/sync](https://www.npmjs.com/package/@ircam/sync). The center sends `play` with a start time three seconds ahead, and each phone converts it to its own `AudioContext` time.
+- **Keeping music out of the way:** the song is played through a 16 kHz low-pass filter, so it never covers the ultrasound band used for measuring.
+- **Distance compensation:** each speaker gets a delay of `(farthest distance − own distance) / speed of sound`, so the farthest phone starts first.
+- **Drift correction:** phone audio clocks drift during a song. Every 40 ms each speaker compares where it is with where it should be and nudges `playbackRate` by up to ±2%, which corrects drift without audible jumps.
+- **Room messages:** all phones in a party share one Supabase Realtime channel (`party:<CODE>`) for presence and messages. The center phone runs the measurement queue, so two measurements never overlap.
+
+### Placement mode
+
+The `/place` view guides a phone to a target distance with a beep that gets faster as you get closer, like Apple's Find My, and shows **GODKÄNT** ("approved") once the phone has stayed within ±10 cm for 1.5 seconds.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Browser["Each phone (browser)"]
+    UI["React UI<br/>TanStack Start"] --> Engine["Ultrasound engine<br/>chirp · correlate · distance"]
+    UI --> Audio["Web Audio API<br/>AudioWorklet ring buffer"]
+    Engine --> Audio
+  end
+  Browser <-->|"party:&lt;CODE&gt;<br/>presence + broadcast"| RT[("Supabase<br/>Realtime")]
+  Browser -->|upload / signed URL| ST[("Supabase<br/>Storage")]
+```
+
+| Route | Who opens it | What it does |
+|---|---|---|
+| `/` | Host | Create a party and get a four-letter code |
+| `/center/<CODE>` | Center phone | QR code, song upload, microphone, calibration, play/stop |
+| `/speaker/<CODE>` | Every other phone | Join as a speaker, get measured, play in sync |
+| `/place?code=<CODE>` | Speaker phone | Beep-guided placement at a target distance |
+| `/bubble?code=<CODE>` | Projector | Radar view of all speakers, their distances and which are in place |
+
+## Tech stack
+
+TypeScript · React 19 · TanStack Start/Router · Tailwind CSS · Web Audio API (AudioWorklet) · Supabase (Realtime, Storage) · [fft.js](https://www.npmjs.com/package/fft.js) · [@ircam/sync](https://www.npmjs.com/package/@ircam/sync) · Vitest · built and hosted with [Lovable](https://lovable.dev)
+
+## Repository layout
+
+```
+conductor-app/   The full web app (routes, UI, Supabase integration)
+  src/engine/    Ultrasound engine used by the app
+  src/lib/       Ranging protocol and party channel
+  src/placement/ Beep-guided placement mode
+engine/          Standalone copy of the engine with a Node simulation test
+docs/hackathon/  Pitch deck, product vision, team plan and the Lovable prompts we used
+```
+
+## Running it
+
+```sh
+# Engine simulation test (Node 22.18+ runs the TypeScript directly)
+cd engine
+npm install
+npm test
+
+# Web app
+cd conductor-app
+npm install
+npm run dev     # local dev server
+npm test        # unit tests (Vitest)
+```
+
+The app expects a Supabase project. Its URL and publishable key go in `conductor-app/.env`. Run [`supabase/setup.sql`](conductor-app/supabase/setup.sql) once to create the `songs` storage bucket.
+
+> Browsers only give microphone access on HTTPS, and mobile browsers need a tap before they play audio. Test on real phones through a deployed URL, not an embedded preview.
+
+## How we worked
+
+We split the work into three parallel tracks, each built in its own Lovable project: the **app** (party, QR code, synced playback), the **engine** (ultrasonic ranging) and **placement** (the Find My-style beeps). We wrote a shared contract first, with message names, channel names and folder layout, so the three pieces could be merged in the afternoon without conflicts. The prompts and the contract are in [`docs/hackathon/prompts/`](docs/hackathon/prompts/).
+
+## Limitations and next steps
+
+- Ranging works in simulation. On real phones the accuracy depends on how well each phone's speaker and microphone handle frequencies near 20 kHz, and it varies between models.
+- Every speaker currently plays the same mono signal. The next step is real surround: give each phone a channel (front left, rear right and so on) based on where it stands.
+- Rooms are tested with about five phones. Bigger parties would need a smarter measurement queue than one phone at a time.
+
+## Team
+
+| | Role |
 |---|---|
-| Nu | Alla tre: koppla Lovable-projektet till GitHub, klistra in sin prompt |
-| 15:00 | **Kontroll MOTOR:** stämmer avståndet inom ±20 cm på riktiga telefoner? Annars hörbart klick i stället för ultraljud |
-| 16:30 | Claude slår ihop MOTOR och HITTA i APP |
-| 17:30 | Feature freeze, polish |
-| 18:30 | Repetera demon, spela in backupvideo |
+| **Edvin Hedström** ([@Edvin124](https://github.com/Edvin124)) | Product idea, UI and visual design, pitch |
+| **Valter Lundström** ([@ItsValter007](https://github.com/ItsValter007)) | Product description, placement track |
+| **Ali Hareth** ([@Ali-Hareth](https://github.com/Ali-Hareth)) | Ultrasound engine, merging the tracks, database setup |
 
-## Ljudmotorn (`engine/`)
+## Acknowledgements
 
-- `chirp.ts`: ultraljudssvep 17,5 till 20 kHz med Hann-fönster
-- `correlate.ts`: hittar svepen i en inspelning (korskorrelation med [fft.js](https://www.npmjs.com/package/fft.js)), tar framkanten så att eko inte lurar
-- `distance.ts`: tvåvägsmätning (BeepBeep-metoden): klockfel och dolda fördröjningar tar ut varandra. Plus fördröjningar för synk.
-- `audio.ts`: spela svep, mikrofon utan filter, ringbuffert via AudioWorklet
-
-Test (simulerade telefoner med olika klockor, brus och eko): `cd engine && npm install && node test/sim.test.ts`. Resultat: ungefär 1,5 cm fel mellan 0,5 och 3,5 m. `audio.ts` är inte testad på riktiga telefoner än.
-
-## Öppen källkod vi bygger på
-
-- [@ircam/sync](https://www.npmjs.com/package/@ircam/sync): klocksynk mellan enheter (BSD-3)
-- [fft.js](https://www.npmjs.com/package/fft.js): FFT i ljudmotorn (MIT)
-- [Beatsync](https://github.com/freeman-jiang/beatsync): referens för synkad uppspelning i webbläsaren (MIT). Skillnaden: Beatsync låter dig dra enheter på en virtuell karta, Conductor **mäter** var de faktiskt står.
-
-## Regler för repot
-
-- Testa alltid via den publicerade Lovable-länken på riktiga telefoner, inte i förhandsvisningen (den blockerar mikrofonen).
-- Ändra inte `prompts/00-gemensamt-kontrakt.md` utan att säga till alla tre. Där står namnen som gör att delarna går att slå ihop.
+- [@ircam/sync](https://www.npmjs.com/package/@ircam/sync) for clock synchronization (BSD-3-Clause)
+- [fft.js](https://www.npmjs.com/package/fft.js) for the FFT (MIT)
+- [Beatsync](https://github.com/freeman-jiang/beatsync) as a reference for synced browser playback (MIT). In Beatsync you drag devices on a virtual map. Conductor measures where they actually are.
+- The BeepBeep two-way ranging method: Peng et al., *BeepBeep: A High Accuracy Acoustic Ranging System Using COTS Mobile Devices*, SenSys 2007.
