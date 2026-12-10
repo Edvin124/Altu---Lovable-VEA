@@ -1,6 +1,6 @@
-// Webbläsardelen: spela svep och spela in mikrofonen i en ringbuffert via AudioWorklet.
+// Browser side: play sweeps, and record the microphone into a ring buffer with an AudioWorklet.
 
-export function emitChirp(ctx: AudioContext, chirp: Float32Array, when = 0, gain = 0.9) {
+export function emitChirp(ctx: AudioContext, chirp: Float32Array, when = 0, gain = 0.5) {
   const buf = ctx.createBuffer(1, chirp.length, ctx.sampleRate);
   buf.copyToChannel(chirp, 0);
   const src = ctx.createBufferSource();
@@ -13,7 +13,7 @@ export function emitChirp(ctx: AudioContext, chirp: Float32Array, when = 0, gain
 }
 
 export async function openMic(): Promise<MediaStream> {
-  // Filtren MÅSTE vara av, annars tar webbläsaren bort ultraljudet.
+  // The filters MUST be off, otherwise the browser removes the ultrasound.
   return navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
   });
@@ -31,9 +31,9 @@ registerProcessor('ring-recorder', Ring);
 `;
 
 export type Recorder = {
-  /** De senaste `ms` millisekunderna av mikrofonen. */
+  /** The last `ms` milliseconds of microphone input. */
   getLast(ms: number): Float32Array;
-  /** AudioContext-tiden (sekunder) för det sista samplet i bufferten. */
+  /** AudioContext time (seconds) of the last sample in the buffer. */
   lastSampleTime(): number;
   stop(): void;
 };
@@ -52,7 +52,7 @@ export async function startRecorder(ctx: AudioContext, stream: MediaStream, seco
     filled = Math.min(size, filled + d.length);
     lastT = e.data.t + d.length / ctx.sampleRate;
   };
-  // Koppla via en tyst gain så att noden körs utan att mikrofonen hörs i högtalaren
+  // Connect through a muted gain, so the node runs without the microphone playing through the speaker
   const mute = ctx.createGain();
   mute.gain.value = 0;
   src.connect(node).connect(mute).connect(ctx.destination);

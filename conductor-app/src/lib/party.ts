@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 
-export type Role = "center" | "speaker";
+export type Role = "center" | "speaker" | "dj";
 
 export type PresenceMeta = {
   phoneId: string;
@@ -10,6 +10,8 @@ export type PresenceMeta = {
   progress?: number;
   songUrl?: string;
   syncMs?: number;
+  /** The party name the speaker picked, e.g. "DJ Slipper". */
+  name?: string;
 };
 
 export function getPhoneId(): string {

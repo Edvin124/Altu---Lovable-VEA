@@ -1,16 +1,18 @@
-# MOTOR: klistra in i Lovable 2 (efter PROMPT 2)
+# ENGINE: paste into Lovable 2 (after prompt 2)
 
-Kopiera ALLT mellan linjerna nedan och skicka som en prompt i Lovable 2.
+> Translated from Swedish; the UI labels in the original prompt were Swedish.
+
+Copy EVERYTHING between the lines below and send it as one prompt in Lovable 2.
 
 ---
 
-Replace the contents of src/engine/ with EXACTLY the files below (keep these file names, do not rewrite the logic). Add the npm dependency "fft.js" version 4.0.4. Then wire the /lab page to use these functions: openMic(), startRecorder(), createChirp(48000), emitChirp(), findArrivals(recorder.getLast(1500), chirp, ctx.sampleRate, 2) and twoWayDistanceM(). On each phone the earlier of the two arrivals is phone A's chirp and the later is phone B's chirp. So phone A reports aSelf = first, aOther = second; phone B reports aOther = first, aSelf = second. Create the AudioContext with { sampleRate: 48000 }. Show the confidence of both arrivals; if either is below 8, show "För svag signal – höj volymen eller flytta närmare" instead of a distance.
+Replace the contents of src/engine/ with EXACTLY the files below (keep these file names, do not rewrite the logic). Add the npm dependency "fft.js" version 4.0.4. Then wire the /lab page to use these functions: openMic(), startRecorder(), createChirp(48000), emitChirp(), findArrivals(recorder.getLast(1500), chirp, ctx.sampleRate, 2) and twoWayDistanceM(). On each phone the earlier of the two arrivals is phone A's chirp and the later is phone B's chirp. So phone A reports aSelf = first, aOther = second; phone B reports aOther = first, aSelf = second. Create the AudioContext with { sampleRate: 48000 }. Show the confidence of both arrivals; if either is below 8, show "Signal too weak – turn up the volume or move closer" instead of a distance.
 
 ### src/engine/chirp.ts
 ```ts
-// Ultraljudssvep (linjär chirp) med Hann-fönster.
-// Varför chirp och inte ren ton: ett svep ger en skarp topp i korskorrelationen,
-// så ankomsttiden kan bestämmas på delar av en millisekund även med eko och brus.
+// Ultrasonic sweep (linear chirp) with a Hann window.
+// Why a chirp and not a pure tone: a sweep gives a sharp peak in the cross-correlation,
+// so the arrival time can be found to a fraction of a millisecond, even with echo and noise.
 export const CHIRP_F0 = 17500;
 export const CHIRP_F1 = 20000;
 export const CHIRP_MS = 40;
@@ -24,7 +26,7 @@ export function createChirp(
   const n = Math.round((sampleRate * durationMs) / 1000);
   const out = new Float32Array(n);
   const T = n / sampleRate;
-  const k = (f1 - f0) / T; // svephastighet Hz/s
+  const k = (f1 - f0) / T; // sweep rate in Hz/s
   for (let i = 0; i < n; i++) {
     const t = i / sampleRate;
     const phase = 2 * Math.PI * (f0 * t + 0.5 * k * t * t);
@@ -37,9 +39,9 @@ export function createChirp(
 
 ### src/engine/correlate.ts
 ```ts
-// Matchat filter: hittar var chirpen finns i en inspelning via korskorrelation i frekvensdomänen.
-// FFT:n kommer från fft.js (öppen källkod) i stället för en egen implementation.
-// @ts-ignore fft.js saknar typer
+// Matched filter: finds where the chirp is in a recording, by cross-correlation in the frequency domain.
+// The FFT comes from fft.js (open source) instead of our own implementation.
+// @ts-ignore fft.js has no types
 import FFT from "fft.js";
 
 export type Arrival = { sample: number; timeMs: number; confidence: number };
@@ -50,7 +52,7 @@ function nextPow2(n: number) {
   return p;
 }
 
-/** Korskorrelationens belopp för varje fördröjning 0..signal.length-1. */
+/** Magnitude of the cross-correlation for every lag 0..signal.length-1. */
 export function crossCorrelate(signal: Float32Array, template: Float32Array): Float32Array {
   const size = nextPow2(signal.length + template.length);
   const fft = new FFT(size);
@@ -64,7 +66,7 @@ export function crossCorrelate(signal: Float32Array, template: Float32Array): Fl
   fft.completeSpectrum(a);
   fft.realTransform(b, tIn);
   fft.completeSpectrum(b);
-  // A * conj(B) ger korrelation (inte faltning)
+  // A * conj(B) gives correlation (not convolution)
   const prod = fft.createComplexArray();
   for (let i = 0; i < size; i++) {
     const ar = a[2 * i], ai = a[2 * i + 1], br = b[2 * i], bi = b[2 * i + 1];
@@ -73,7 +75,7 @@ export function crossCorrelate(signal: Float32Array, template: Float32Array): Fl
   }
   const res = fft.createComplexArray();
   fft.inverseTransform(res, prod);
-  // Enveloppen: beloppet av korrelationen, utjämnat över en period av ~18 kHz-bärvågen
+  // The envelope: magnitude of the correlation, smoothed over one period of the ~18 kHz carrier
   const out = new Float32Array(signal.length);
   for (let i = 0; i < signal.length; i++) out[i] = Math.abs(res[2 * i]);
   const w = 3;
@@ -92,9 +94,9 @@ function median(arr: Float32Array) {
 }
 
 /**
- * Hittar upp till maxPeaks chirpankomster, sorterade i tidsordning.
- * Ankomsten = första punkten där enveloppen når 50 % av toppen (robust mot eko,
- * eftersom eko kommer efter direktljudet och kan vara starkare än det).
+ * Finds up to maxPeaks chirp arrivals, sorted by time.
+ * The arrival is the first point where the envelope reaches 50% of the peak (robust against echo,
+ * because an echo comes after the direct sound and can be louder than it).
  */
 export function findArrivals(
   recording: Float32Array,
@@ -112,7 +114,7 @@ export function findArrivals(
     let best = -1, bestV = 0;
     for (let i = 0; i < env.length; i++) if (!used[i] && env[i] > bestV) { bestV = env[i]; best = i; }
     if (best < 0) break;
-    // Gå bakåt till första punkten över 50 % av toppen (direktljudets framkant)
+    // Walk back to the first point above 50% of the peak (the leading edge of the direct sound)
     let onset = best;
     const lim = Math.max(0, best - Math.round(0.01 * sampleRate));
     for (let i = best; i >= lim; i--) if (env[i] >= 0.5 * bestV) onset = i;
@@ -125,10 +127,10 @@ export function findArrivals(
 
 ### src/engine/distance.ts
 ```ts
-// Tvåvägsmätning (BeepBeep-metoden): klockfel och dolda fördröjningar tar ut varandra.
-// A:s inspelning: eget svep vid aSelfA, B:s svep vid aOtherA.
-// B:s inspelning: A:s svep vid aOtherB, eget svep vid aSelfB.
-// (aOtherA - aSelfA) - (aSelfB - aOtherB) = 2d/c. Alla tider i ms, mätta i varje telefons egen inspelning.
+// Two-way ranging (the BeepBeep method): clock offsets and hidden latencies cancel out.
+// A's recording: its own sweep at aSelfA, B's sweep at aOtherA.
+// B's recording: A's sweep at aOtherB, its own sweep at aSelfB.
+// (aOtherA - aSelfA) - (aSelfB - aOtherB) = 2d/c. All times in ms, measured in each phone's own recording.
 export const SPEED_OF_SOUND = 343;
 
 export function twoWayDistanceM(
@@ -140,9 +142,9 @@ export function twoWayDistanceM(
   return Math.max(0, ((twoWayMs / 1000) * speedOfSound) / 2);
 }
 
-/** Envägsfördröjning (för synk): när ett svep från en högtalare når mitten, i mittens klocka. */
+/** One-way delays (for sync): when each speaker's sweep reaches the center, in the center's clock. */
 export function alignDelaysMs(arrivalsMs: Record<string, number>): Record<string, number> {
-  // Den som kommer fram sist får 0, alla andra väntar in den.
+  // The last to arrive gets 0, all others wait for it.
   const latest = Math.max(...Object.values(arrivalsMs));
   const out: Record<string, number> = {};
   for (const [id, t] of Object.entries(arrivalsMs)) out[id] = latest - t;
@@ -152,7 +154,7 @@ export function alignDelaysMs(arrivalsMs: Record<string, number>): Record<string
 
 ### src/engine/audio.ts
 ```ts
-// Webbläsardelen: spela svep och spela in mikrofonen i en ringbuffert via AudioWorklet.
+// Browser side: play sweeps, and record the microphone into a ring buffer with an AudioWorklet.
 
 export function emitChirp(ctx: AudioContext, chirp: Float32Array, when = 0, gain = 0.9) {
   const buf = ctx.createBuffer(1, chirp.length, ctx.sampleRate);
@@ -167,7 +169,7 @@ export function emitChirp(ctx: AudioContext, chirp: Float32Array, when = 0, gain
 }
 
 export async function openMic(): Promise<MediaStream> {
-  // Filtren MÅSTE vara av, annars tar webbläsaren bort ultraljudet.
+  // The filters MUST be off, otherwise the browser removes the ultrasound.
   return navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
   });
@@ -185,9 +187,9 @@ registerProcessor('ring-recorder', Ring);
 `;
 
 export type Recorder = {
-  /** De senaste `ms` millisekunderna av mikrofonen. */
+  /** The last `ms` milliseconds of microphone input. */
   getLast(ms: number): Float32Array;
-  /** AudioContext-tiden (sekunder) för det sista samplet i bufferten. */
+  /** AudioContext time (seconds) of the last sample in the buffer. */
   lastSampleTime(): number;
   stop(): void;
 };
@@ -206,7 +208,7 @@ export async function startRecorder(ctx: AudioContext, stream: MediaStream, seco
     filled = Math.min(size, filled + d.length);
     lastT = e.data.t + d.length / ctx.sampleRate;
   };
-  // Koppla via en tyst gain så att noden körs utan att mikrofonen hörs i högtalaren
+  // Connect through a muted gain, so the node runs without the microphone playing through the speaker
   const mute = ctx.createGain();
   mute.gain.value = 0;
   src.connect(node).connect(mute).connect(ctx.destination);

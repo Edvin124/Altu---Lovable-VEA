@@ -1,7 +1,7 @@
-// Tvåvägsmätning (BeepBeep-metoden): klockfel och dolda fördröjningar tar ut varandra.
-// A:s inspelning: eget svep vid aSelfA, B:s svep vid aOtherA.
-// B:s inspelning: A:s svep vid aOtherB, eget svep vid aSelfB.
-// (aOtherA - aSelfA) - (aSelfB - aOtherB) = 2d/c. Alla tider i ms, mätta i varje telefons egen inspelning.
+// Two-way ranging (the BeepBeep method): clock offsets and hidden latencies cancel out.
+// A's recording: its own sweep at aSelfA, B's sweep at aOtherA.
+// B's recording: A's sweep at aOtherB, its own sweep at aSelfB.
+// (aOtherA - aSelfA) - (aSelfB - aOtherB) = 2d/c. All times in ms, measured in each phone's own recording.
 export const SPEED_OF_SOUND = 343;
 
 export function twoWayDistanceM(
@@ -13,9 +13,9 @@ export function twoWayDistanceM(
   return Math.max(0, ((twoWayMs / 1000) * speedOfSound) / 2);
 }
 
-/** Envägsfördröjning (för synk): när ett svep från en högtalare når mitten, i mittens klocka. */
+/** One-way delays (for sync): when each speaker's sweep reaches the center, in the center's clock. */
 export function alignDelaysMs(arrivalsMs: Record<string, number>): Record<string, number> {
-  // Den som kommer fram sist får 0, alla andra väntar in den.
+  // The last to arrive gets 0, all others wait for it.
   const latest = Math.max(...Object.values(arrivalsMs));
   const out: Record<string, number> = {};
   for (const [id, t] of Object.entries(arrivalsMs)) out[id] = latest - t;
